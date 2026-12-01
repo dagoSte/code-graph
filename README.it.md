@@ -226,7 +226,9 @@ Gli [studi sui coding agent](benchmarks/LIVE_RESULTS.md) riportano esiti, token,
 
 Un’applicazione web locale su `127.0.0.1` con porta casuale e token di sessione; esplorazione e ricerca non avviano mai un modello. Italiano o inglese, tema chiaro, scuro o di sistema. Premi **⌘K / Ctrl+K** per cercare.
 
-**Chiedi al tuo agente.** Una colonna a destra resta sullo schermo in ogni vista. Trasforma quello che stai guardando (il progetto, un’area, la funzione selezionata, la tua ricerca) in richieste pronte per Claude Code o Codex: scegline una, completala, copiala nella chat dell’agente. Dalla dashboard non parte niente.
+**Chiedi al tuo agente.** Una colonna a destra resta sullo schermo in ogni vista. Trasforma quello che stai guardando (il progetto, un’area, la funzione selezionata, la tua ricerca) in richieste pronte, e **Esegui con l’agente** ne avvia una con Codex o Claude dopo il tuo consenso per la sessione. Una domanda gira in sola lettura e apre una finestra di esecuzione: ogni passo in diretta (ricerche e letture con code-graph, file, comandi, consumo di token), il tempo trascorso, la risposta con il pulsante per copiarla e **Ferma**. Riduci la finestra e l’agente continua; la riapri dalla colonna. Una modifica viene creata in una copia isolata e il suo piano parte subito; i file cambiano solo dopo che approvi il piano in **Modifica con un agente**. Puoi anche copiare qualsiasi richiesta nella chat dell’agente.
+
+![La finestra di esecuzione sopra la dashboard: una domanda in sola lettura, ogni passo dell’agente con code-graph, il consumo di token e la risposta (registrata con il client finto dei test)](docs/images/agent-run.png)
 
 **Vicinato del simbolo, impatto e test.** Fai clic su una funzione per vedere chiamanti e chiamati come grafo, il sorgente con i riferimenti registrati, ogni punto di chiamata in entrambe le direzioni e i test raggiunti attraverso le catene di chiamanti (elencati, mai eseguiti). La scheda **Contesto agente** costruisce un pacchetto per quel simbolo entro un budget di caratteri.
 

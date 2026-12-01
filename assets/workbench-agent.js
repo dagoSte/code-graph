@@ -12,7 +12,7 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
   const safe=value=>{const text=String(value||'').trim();return /^[\w./:@+~\- ]{1,120}$/.test(text)?text:'';};
   const blank=()=>it()?'[descrivi la modifica]':'[describe the change]';
   const PLACEHOLDER=/\[(descrivi la modifica|describe the change)\]/;
-  let selected=-1,kind='ask',runs=[],timer=0,clients=null;
+  let selected=-1,kind='ask',runs=[],timer=0,clients=null,viewing=null;
 
   function suggestions(){
     const items=[], detail=state.view==='graph'&&state.symbol!==null?state.detail:null, query=safe($('search')?.value);
@@ -118,8 +118,9 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
       }else{
         const detail=state.view==='graph'&&state.symbol!==null?state.detail:null;
         const result=await post('/api/ask',{client,question:text,...(detail?{symbol:`${detail.file}:${detail.line} ${detail.name}`}:{})});
-        runs.unshift({run:result.run,client:result.client,question:text,status:result.status,events:[],next:0,result:null});runs=runs.slice(0,4);
-        $('agent-status').textContent='';renderRuns();poll();
+        const item={run:result.run,client:result.client,question:text,status:result.status,events:[],next:0,result:null,started:Date.now()};
+        runs.unshift(item);runs=runs.slice(0,4);
+        $('agent-status').textContent='';renderRuns();openRun(item);poll();
       }
     }finally{$('agent-run').disabled=false;}
   }
@@ -128,13 +129,44 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
     const box=$('agent-output');
     box.replaceChildren(...runs.map((item,index)=>{
       const block=el('details',undefined,'agent-answer');block.open=index===0;
-      const status=item.status==='done'?tr('completata'):['running','starting'].includes(item.status)?tr('in corso…'):tr(item.status||'');
+      const status=label(item.status);
       block.append(el('summary',`${item.client==='codex'?'Codex':'Claude'} · ${status} · ${item.question.slice(0,70)}${item.question.length>70?'…':''}`));
       const answer=item.result&&(item.result.text||item.result.summary);
       if(answer)block.append(el('pre',String(answer).slice(0,12000),'agent-answer-text'));
       else{const last=item.events.slice(-1)[0],inner=last&&(last.data&&last.data.kind?last.data:last);block.append(el('p',inner?String(inner.text||(inner.data&&(inner.data.name||inner.data.command||inner.data.path))||inner.kind||'').slice(0,200):tr('L’agente sta partendo…'),'hint'));}
+      const open=el('button',tr('Apri'),'open');open.type='button';open.onclick=()=>openRun(item);block.append(open);
       return block;
     }));
+    renderDialog();
+  }
+
+  function label(status){return status==='done'?tr('completata'):['running','starting'].includes(status)?tr('in corso…'):status==='cancelled'?tr('fermata'):status==='failed'?tr('non riuscita'):tr(status||'');}
+  function clock(ms){const s=Math.max(0,Math.round(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+  function step(event){
+    const d=event.data||{},k=event.kind;
+    if(k==='tool')return `${d.name||''}${d.status?' · '+d.status:''}${d.input?'  '+JSON.stringify(d.input).slice(0,180):''}`;
+    if(k==='file')return `${d.change||''} ${d.path||''}`;
+    if(k==='usage')return Object.entries(d).filter(([,v])=>v!==null&&v!==undefined).map(([key,v])=>key+' '+v).join(' · ');
+    if(k==='start')return `${d.client||''} · ${d.mode||''}`;
+    if(k==='end')return `${d.status||''}${d.duration_s!==undefined?' · '+clock(d.duration_s*1000):''}`;
+    if(k==='other')return d.type||'';
+    return String(event.text||'').slice(0,600);
+  }
+  // The run window: every step of one run, for sessions longer than a glance at the column.
+  function openRun(item){viewing=item;renderDialog();const dialog=$('agent-run-dialog');if(!dialog.open)dialog.showModal();}
+  function renderDialog(){
+    const dialog=$('agent-run-dialog');if(!viewing||!dialog)return;
+    const item=viewing,active=['starting','running'].includes(item.status);
+    const last=item.events.slice(-1)[0],elapsed=active?Date.now()-(item.started||Date.now()):(last&&last.kind==='end'&&last.data&&last.data.duration_s!==undefined?last.data.duration_s*1000:Date.now()-(item.started||Date.now()));
+    $('agent-run-meta').textContent=`${item.client==='codex'?'Codex':'Claude'} · ${label(item.status)} · ${clock(elapsed)}`;
+    $('agent-run-question').textContent=item.question;
+    const list=$('agent-run-events'),stick=list.scrollTop+list.clientHeight>=list.scrollHeight-8;
+    list.replaceChildren(...item.events.slice(-400).map(event=>{const li=el('li');li.append(el('time',typeof event.t==='string'?event.t.slice(11,19):''),el('span',event.kind,'k '+event.kind),el('span',step(event),'x'));return li;}));
+    if(!item.events.length)list.append(el('li',tr('in attesa del primo passo…'),'hint'));
+    if(stick)list.scrollTop=list.scrollHeight;
+    const answer=item.result&&(item.result.text||item.result.summary);
+    $('agent-run-answer').hidden=!answer;$('agent-run-answer').textContent=answer?String(answer):'';
+    $('agent-run-stop').disabled=!active;$('agent-run-copy').disabled=!answer;
   }
 
   async function poll(){
@@ -143,7 +175,12 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
     catch(error){showError(error);return;}
     timer=setTimeout(poll,1000);
   }
+  // While a run is open in the window its clock keeps moving between two polls.
+  setInterval(()=>{if(viewing&&$('agent-run-dialog').open&&['starting','running'].includes(viewing.status))renderDialog();},1000);
 
+  $('agent-run-close').onclick=()=>$('agent-run-dialog').close();
+  $('agent-run-copy').onclick=async()=>{const text=$('agent-run-answer').textContent;try{await navigator.clipboard.writeText(text);}catch{}};
+  $('agent-run-stop').onclick=async()=>{if(!viewing)return;try{const result=await post('/api/ask/cancel',{run:viewing.run});viewing.status=['starting','running'].includes(result.status)?result.status:'running';renderRuns();poll();}catch(error){showError(error);}};
   $('agent-copy').onclick=()=>copy().catch(()=>{$('agent-copied').textContent=tr('Copia non riuscita: seleziona il testo e copialo a mano.');});
   $('agent-run').onclick=()=>run().catch(error=>{$('agent-run').disabled=false;showError(error);});
   $('agent-prompt').addEventListener('input',()=>{selected=-1;$('agent-copied').textContent='';$('agent-status').textContent='';});

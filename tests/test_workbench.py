@@ -65,6 +65,50 @@ class WorkbenchTests(unittest.TestCase):
         except HTTPError as error:
             return error.code, json.loads(error.read())
 
+    def raw(self, data, wait=2):
+        import socket
+        with socket.create_connection(('127.0.0.1', self.server.server_port), timeout=wait) as sock:
+            sock.sendall(data)
+            sock.shutdown(socket.SHUT_WR)
+            chunks = []
+            with contextlib.suppress(OSError):
+                while chunk := sock.recv(65536):
+                    chunks.append(chunk)
+            return b''.join(chunks)
+
+    def test_malformed_request_target_gets_400(self):
+        reply = self.raw(b'GET http://[::1/x HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n\r\n' % self.server.server_port)
+        self.assertTrue(reply.startswith(b'HTTP/1.0 400') or reply.startswith(b'HTTP/1.1 400'), reply[:80])
+        self.assertEqual(self.request('/api/status')[0] in (200, 400, 409), True)
+
+    def test_truncated_post_body_is_refused(self):
+        body = json.dumps(dict(consent=True)).encode()
+        head = (f'POST /api/agents/consent HTTP/1.1\r\nHost: 127.0.0.1:{self.server.server_port}\r\nX-CG-Token: {self.token}\r\n'
+                f'Content-Type: application/json\r\nContent-Length: {len(body) + 20}\r\n\r\n').encode()
+        reply = self.raw(head + body)
+        self.assertIn(b' 400 ', reply.split(b'\r\n', 1)[0])
+        self.assertIn(b'shorter than its Content-Length', reply)
+        self.assertFalse(self.request('/api/agents')[1]['consent'])
+
+    def test_stalled_connections_cannot_take_every_handler(self):
+        import socket
+        self.server.max_handlers = 2
+        self.server._slots = None
+        stalled = [socket.create_connection(('127.0.0.1', self.server.server_port)) for _ in range(2)]
+        self.addCleanup(lambda: [s.close() for s in stalled])
+        time.sleep(.3)
+        refused = socket.create_connection(('127.0.0.1', self.server.server_port), timeout=3)
+        with refused:
+            with contextlib.suppress(OSError):  # closed at once: either an empty read or a reset
+                refused.sendall(b'GET /api/status HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n')
+                self.assertEqual(refused.recv(100), b'')
+        for sock in stalled:
+            sock.close()
+        deadline = time.monotonic() + 5
+        while self.request('/api/agents')[0] != 200:
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(.1)
+
     def ready(self):
         code, start = self.request('/api/open', {'path': str(self.root)})
         self.assertEqual(code, 202, start)

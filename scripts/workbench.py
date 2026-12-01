@@ -31,6 +31,7 @@ AGENT_ACTIONS = ('plan', 'edit', 'review')
 FLOW_STATUS = {'not_found': 404, 'bad_state': 409, 'busy': 409, 'conflict': 409, 'dirty': 409, 'invalid': 400, 'not_git': 400}
 ASK_LIMIT = 3
 ASK_ACTIVE = ('starting', 'running')
+MAX_HANDLERS = 64  # simultaneous connections the dashboard serves
 ASK_TIMEOUT = 600
 LARGE_BODY = 65536
 SMALL_BODY = 8192
@@ -333,6 +334,16 @@ class Session:
         return dict(run=run.id, client=run.client, status=status, events=run.events(since),
                     result=run.result if status not in ASK_ACTIVE else None, usage=run.usage if status not in ASK_ACTIVE else None)
 
+    def cancel_ask(self, run_id):
+        """Stop a read-only question that is still running; a finished one is left as it is."""
+        with self.lock:
+            run = self.asks.get(run_id) if isinstance(run_id, str) else None
+        if run is None:
+            raise NotFound('Run missing from this session.')
+        if run.status in ASK_ACTIVE:
+            run.cancel()
+        return dict(run=run.id, status=run.status)
+
     def close(self):
         with self.lock:
             self.closed = True
@@ -389,7 +400,11 @@ def create_server(engine, workspace, port=0, initial=None, runner=None, flow_fac
             return True
 
         def do_GET(self):
-            parsed = urlsplit(self.path)
+            try:
+                parsed = urlsplit(self.path)
+            except ValueError:  # e.g. an unclosed IPv6 bracket: answer instead of dropping the connection
+                self.result(dict(error='Malformed request target.'), 400)
+                return
             if not self.allowed(parsed.path.startswith('/api/')):
                 return
             assets = {'/': ('workbench.html', 'text/html; charset=utf-8'), '/workbench.js': ('workbench.js', 'text/javascript; charset=utf-8'), '/workbench-i18n.js': ('workbench-i18n.js', 'text/javascript; charset=utf-8'), '/workbench-panels.js': ('workbench-panels.js', 'text/javascript; charset=utf-8'), '/workbench-features.js': ('workbench-features.js', 'text/javascript; charset=utf-8'), '/workbench-flows.js': ('workbench-flows.js', 'text/javascript; charset=utf-8'), '/workbench-icon.svg': ('workbench-icon.svg', 'image/svg+xml'), '/usage-guide.css': ('usage-guide.css', 'text/css; charset=utf-8'), '/workbench-guide.js': ('workbench-guide.js', 'text/javascript; charset=utf-8'), '/workbench-change.js': ('workbench-change.js', 'text/javascript; charset=utf-8'), '/workbench-agent.js': ('workbench-agent.js', 'text/javascript; charset=utf-8'), '/workbench.css': ('workbench.css', 'text/css; charset=utf-8')}
@@ -554,6 +569,8 @@ def create_server(engine, workspace, port=0, initial=None, runner=None, flow_fac
                     return session.set_consent(body.get('consent'))
                 if path == '/api/ask':
                     return session.ask(generation, body)
+                if path == '/api/ask/cancel':
+                    return session.cancel_ask(body.get('run'))
                 if path == '/api/changes':
                     intent = bounded_text(body.get('intent'), 'intent', 20000)
                     author, reviewer = body.get('author'), body.get('reviewer')
@@ -569,7 +586,7 @@ def create_server(engine, workspace, port=0, initial=None, runner=None, flow_fac
         def do_POST(self):
             if not self.allowed(True):
                 return
-            large = self.path in ('/api/agents/consent', '/api/changes', '/api/change/action', '/api/ask')
+            large = self.path in ('/api/agents/consent', '/api/changes', '/api/change/action', '/api/ask', '/api/ask/cancel')
             try:
                 size = int(self.headers.get('Content-Length', '0'))
                 if not 0 < size <= (LARGE_BODY if large else SMALL_BODY):
@@ -578,7 +595,11 @@ def create_server(engine, workspace, port=0, initial=None, runner=None, flow_fac
                 if self.headers.get('Content-Type', '').split(';')[0].strip() != 'application/json':
                     self.result(dict(error='JSON format required.'), 415)
                     return
-                body = json.loads(self.rfile.read(size))
+                raw = self.rfile.read(size)
+                if len(raw) != size:  # the client closed early: never act on a truncated body
+                    self.result(dict(error='Request body shorter than its Content-Length.'), 400)
+                    return
+                body = json.loads(raw)
                 if not isinstance(body, dict):
                     raise ValueError('JSON object required.')
                 if large:
@@ -616,6 +637,28 @@ def create_server(engine, workspace, port=0, initial=None, runner=None, flow_fac
     class Server(ThreadingHTTPServer):
         # The page loads eight assets at once; the default listen backlog of 5 resets connections under load.
         request_queue_size = 128
+        # Handler threads start before the token is checked: bound them, so stalled local connections cannot
+        # pile up threads. A connection over the bound is closed at once; the slot frees when a handler ends.
+        max_handlers = MAX_HANDLERS
+        _slots = None
+
+        def process_request(self, request, client_address):
+            if self._slots is None:
+                self._slots = threading.BoundedSemaphore(self.max_handlers)
+            if not self._slots.acquire(blocking=False):
+                self.shutdown_request(request)
+                return
+            try:
+                super().process_request(request, client_address)
+            except BaseException:
+                self._slots.release()
+                raise
+
+        def process_request_thread(self, request, client_address):
+            try:
+                super().process_request_thread(request, client_address)
+            finally:
+                self._slots.release()
 
         def server_close(self):
             try:

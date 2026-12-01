@@ -284,6 +284,18 @@ class IntegrationFlowTests(unittest.TestCase):
         self.assertEqual([event['seq'] for event in events], list(range(1, cursor + 1)))
 
 
+    def test_dashboard_ask_can_be_stopped(self):
+        request, generation = self.dashboard()
+        self.assertEqual(request('/api/agents/consent', dict(consent=True))[0], 200)
+        code, started = request('/api/ask', dict(generation=generation, client='codex', question='What does value return?'))
+        self.assertEqual(code, 202, started)
+        self.assertEqual(request('/api/ask/cancel', dict(run=started['run']), auth=False)[0], 403)
+        code, stopped = request('/api/ask/cancel', dict(run=started['run']))
+        self.assertEqual(code, 200, stopped)
+        self.assertEqual(stopped['run'], started['run'])
+        self.assertIn(stopped['status'], workbench.ASK_ACTIVE | {'cancelled', 'done', 'failed'} if isinstance(workbench.ASK_ACTIVE, set) else set(workbench.ASK_ACTIVE) | {'cancelled', 'done', 'failed'})
+        self.assertEqual(request('/api/ask/cancel', dict(run='missing'))[0], 404)
+
     def test_real_dashboard_ask_uses_consent_and_readonly_mcp(self):
         request, generation = self.dashboard()
         before = {p.relative_to(self.root): p.read_bytes() for p in self.root.rglob('*.py')}

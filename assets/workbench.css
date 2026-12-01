@@ -160,3 +160,19 @@ h1,h2,h3{text-wrap:balance}p{text-wrap:pretty}
 /* The mark: drawing-sheet frame, ink nodes, one signal node; solid and dashed links like the map. */
 .brand svg.cg-mark{width:33px;height:33px;border:0;padding:0;background:transparent;fill:none;stroke:var(--ink);stroke-width:1.8}
 .cg-mark .dashed{stroke-dasharray:2.6 2.2}.cg-mark .fill{fill:var(--ink);stroke:none}.cg-mark .signal{fill:var(--signal);stroke:none}
+/* The run window: one agent run, step by step, for sessions longer than a glance. */
+#agent-run-dialog{width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--ink);border-radius:2px;background:var(--panel);color:var(--ink);box-shadow:6px 6px 0 var(--ink);overflow:hidden}
+#agent-run-dialog[open]{display:flex;flex-direction:column}
+.agent-run-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;padding:18px 20px 14px;border-bottom:1px solid var(--ink)}
+.agent-run-head h2{margin:4px 0 0}
+.agent-run-actions{display:flex;gap:8px;flex-wrap:wrap}
+.agent-run-question{margin:0;padding:12px 20px;font:13px/1.55 var(--font-mono);border-bottom:1px solid var(--rule);color:var(--muted)}
+.agent-run-events{list-style:none;margin:0;padding:10px 20px;overflow:auto;flex:1;min-height:160px;font:12px/1.5 var(--font-mono)}
+.agent-run-events li{display:grid;grid-template-columns:62px 92px minmax(0,1fr);gap:10px;padding:4px 0;border-bottom:1px dashed var(--rule)}
+.agent-run-events time{color:var(--muted)}
+.agent-run-events .k{font-weight:500}
+.agent-run-events .k.tool{color:var(--signal)}.agent-run-events .k.error{color:var(--signal)}.agent-run-events .k.end{color:var(--teal)}
+.agent-run-events .x{overflow-wrap:anywhere;white-space:pre-wrap}
+.agent-run-answer{margin:0;padding:14px 20px;max-height:40vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 var(--font-mono);border-top:1px solid var(--ink);background:var(--canvas)}
+#agent-run-dialog>.hint{margin:0;padding:10px 20px;border-top:1px solid var(--rule)}
+.agent-answer .open{margin-top:6px;font-size:12px;padding:4px 10px}
