@@ -91,6 +91,34 @@
     [data-theme=dark] .edge{stroke:#655d7b}[data-theme=dark] .edge.highlight{stroke:#c2adff}
     [data-theme=dark] pre,[data-theme=dark] .metric{background:#191b29;color:#d4ceef;border-color:#3a3b50}
     [data-theme=dark] .metric strong{color:#e5e6f2}[data-theme=dark] .result[aria-current=true]{background:#373049;color:#c2adff}
+    /* Tavola tecnica: ink on paper; confidence is the line style (solid high, dashed medium or HTTP, dotted low). */
+    :root{--paper:#F4F2EC;--sheet:#FFFFFF;--ink:#1C1F24;--graphite:#5E6269;--rule:#D9D5CB;--rule-strong:#8A8578;--dot:#CFCABE;--signal:#C8391F;font-family:'IBM Plex Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--ink);background:var(--paper)}
+    :root[data-theme=dark]{--paper:#15171A;--sheet:#1D2024;--ink:#E9E6DE;--graphite:#A3A7AE;--rule:#34383E;--rule-strong:#6E737B;--dot:#2A2D32;--signal:#FF7A5C;color:var(--ink);background:var(--paper)}
+    button,input,select,[data-theme=dark] button,[data-theme=dark] select,[data-theme=dark] input{border-radius:2px;border-color:var(--rule-strong);color:var(--ink);background:var(--sheet)}
+    button:hover{background:var(--paper);border-color:var(--ink)}
+    button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+    header,aside,[data-theme=dark] header,[data-theme=dark] aside{background:var(--paper);color:var(--ink);border-color:var(--ink)}
+    header{border-bottom:1px solid var(--ink)}
+    .brand-icon{background:transparent;color:var(--ink);border:1px solid var(--ink);border-radius:0}
+    main,[data-theme=dark] main{background-color:var(--paper);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:20px 20px}
+    .toolbar button{box-shadow:none}
+    .edge,[data-theme=dark] .edge{stroke:var(--ink);stroke-width:1.4;opacity:1}
+    .edge.medium{stroke-dasharray:7 5}
+    .edge.low{stroke:var(--rule-strong);stroke-dasharray:1.5 5;stroke-linecap:round;opacity:1}
+    .edge.highlight,[data-theme=dark] .edge.highlight{stroke:var(--signal);stroke-width:2}
+    #arrow path{fill:var(--ink)}
+    .node rect,[data-theme=dark] .node rect{rx:2px;ry:2px;fill:var(--sheet);stroke:var(--ink);stroke-width:1;filter:none}
+    .node.selected rect,[data-theme=dark] .node.selected rect{fill:var(--sheet);stroke:var(--signal);stroke-width:2;filter:drop-shadow(3px 3px 0 var(--signal))}
+    .node .stripe{fill:var(--ink)}.node.method .stripe{fill:var(--graphite)}
+    .node.class .stripe,.node.interface .stripe,.node.trait .stripe,.node.enum .stripe{fill:var(--rule-strong)}.node.module .stripe{fill:var(--dot)}
+    .node-name,[data-theme=dark] .node-name{fill:var(--ink)}
+    .node-file,[data-theme=dark] .node-file{fill:var(--graphite);font-family:'IBM Plex Mono',ui-monospace,monospace}
+    .dot{background:var(--ink);border-radius:0}.dot.method{background:var(--graphite)}.dot.class{background:var(--rule-strong)}
+    .result[aria-current=true],[data-theme=dark] .result[aria-current=true]{background:var(--sheet);color:var(--ink);outline:1px solid var(--ink)}
+    pre,.metric,[data-theme=dark] pre,[data-theme=dark] .metric{background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:0}
+    .metric strong,[data-theme=dark] .metric strong{color:var(--ink);font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+    .location{color:var(--graphite);font-family:'IBM Plex Mono',ui-monospace,monospace}
+    .eyebrow,h3,label,.list-header,.legend,.stage-foot,.note,#project,.snapshot{color:var(--graphite)}
   </style>
 </head>
 <body>
@@ -118,7 +146,7 @@
         <div><button id="zoom-out" aria-label="Riduci zoom">−</button><button id="fit">Adatta</button><button id="zoom-in" aria-label="Aumenta zoom">+</button></div>
       </div>
       <svg id="graph" aria-label="Simboli e chiamate; usa i risultati per navigare anche da tastiera">
-        <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#9aadc4"></path></marker></defs>
+        <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z"></path></marker></defs>
         <g id="viewport"><g id="edges"></g><g id="nodes"></g></g>
       </svg>
       <div id="empty" hidden>Nessun simbolo corrisponde ai filtri.</div>

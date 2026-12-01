@@ -79,10 +79,6 @@ L’agente può creare o aggiornare l’indice, trovare il codice pertinente, ri
 
 La [guida per gli agenti](docs/guide/guides/agents-and-mcp.md) raccoglie altri prompt e opzioni di configurazione. Puoi anche usare direttamente la [dashboard](#dashboard) o la [riga di comando](#cli).
 
-https://github.com/user-attachments/assets/8d89e17a-3238-4023-a3dd-3d8de4d1cc3d
-
-[Scarica la presentazione in inglese con sottotitoli · MP4](https://github.com/dagoSte/code-graph/releases/download/v1.9.0/code-graph-1.9.0-overview-en.mp4)
-
 **Benchmark.** Con lo stesso limite di 4.000 caratteri per risposta, il file della correzione storica è comparso fra i primi cinque candidati in **28 casi su 44** valutabili, rispetto ai **17 su 44** di partenza. [Metodo e risultati dei benchmark](#benchmarks)
 
 <picture>
@@ -229,9 +225,11 @@ Gli [studi sui coding agent](benchmarks/LIVE_RESULTS.md) riportano esiti, token,
 
 Un’applicazione web locale su `127.0.0.1` con porta casuale e token di sessione; esplorazione e ricerca non avviano mai un modello. Italiano o inglese, tema chiaro, scuro o di sistema. Premi **⌘K / Ctrl+K** per cercare.
 
+**Chiedi al tuo agente.** Una colonna a destra resta sullo schermo in ogni vista. Trasforma quello che stai guardando (il progetto, un’area, la funzione selezionata, la tua ricerca) in richieste pronte per Claude Code o Codex: scegline una, completala, copiala nella chat dell’agente. Dalla dashboard non parte niente.
+
 **Vicinato del simbolo, impatto e test.** Fai clic su una funzione per vedere chiamanti e chiamati come grafo, il sorgente con i riferimenti registrati, ogni punto di chiamata in entrambe le direzioni e i test raggiunti attraverso le catene di chiamanti (elencati, mai eseguiti). La scheda **Contesto agente** costruisce un pacchetto per quel simbolo entro un budget di caratteri.
 
-![ChangeFlow.edit con chiamanti, chiamati e la scheda Impatto e test che elenca gli otto casi di test collegati con i loro punti di chiamata](docs/images/symbol-impact.png)
+![prepare con chiamanti e chiamati sulla mappa, le richieste pronte nella colonna Chiedi al tuo agente e la scheda Impatto e test con i casi di test collegati](docs/images/symbol-impact.png)
 
 <details>
 <summary><strong>Altre viste: guida al progetto, architettura e risorse, efficienza</strong></summary>
@@ -375,7 +373,8 @@ Ogni comando prende `--root <progetto>` **prima** del nome del comando. Esegui `
 | `features [--query parole]` / `prepare [scheda] …` | Schede di funzionalità, punti d’ingresso e un pacchetto di contesto per modificarle. |
 | `verify <sym> --plan` | Piano test leggibile con argv per test e aggregato; `--json` conserva le evidenze strutturate. Una proposta: nulla viene eseguito. |
 | `review [--base REF] [--staged]` | Riepilogo leggibile di baseline, rilievi e test; `--json` conserva l’analisi strutturata del diff. |
-| `check` / `dead [--all]` | Candidati: arità, metodi mancanti, duplicati, cicli; simboli senza chiamanti noti. |
+| `check` / `dead [--all]` | Candidati: arità, metodi mancanti, duplicati, cicli, sicurezza (chiavi scritte nel codice, segreti destinati al browser, webhook Stripe non verificati); simboli senza chiamanti noti. |
+| `routes [--unlinked]` | Route HTTP (Express/Hono, Next.js, Flask, FastAPI, Django, Laravel, Go, Spring) e le richieste che le raggiungono (`fetch`, axios, `requests`/`httpx`, Go `net/http`, Dart `http`/dio); ogni abbinamento diventa un arco del grafo, così `impact` su un handler mostra il codice frontend che lo chiama. |
 | `architecture` / `stats` | Osservazioni sulle risorse separate dalle chiamate; copertura dell’indice. |
 | `export [--symbol <sym>] [--depth 2]` | Un grafo HTML offline autonomo (nessun server, rete o CDN). |
 | `explore` / `mcp` | La dashboard; il server MCP su stdio. |
@@ -441,6 +440,7 @@ Ogni linguaggio ha un contratto scritto: cosa viene risolto e dove l’analisi s
 
 - **Una guida, non una prova.** Le confidenze `high`, `medium` e `low` descrivono come è stata risolta una chiamata, non che venga eseguita. Dispatch dinamico, reflection, dependency injection e route registrate come stringhe possono lasciare archi mancanti o errati.
 - **Lessicale, non semantica.** La ricerca usa le parole che scrivi, le loro radici e un piccolo elenco di sinonimi comuni di programmazione; non traduce una domanda e non usa embedding. Chiedi all’agente di riformulare la richiesta in termini di codice: la [guida alla ricerca per agenti](docs/AGENT_SEARCH.md) lo fa.
+- **I collegamenti HTTP sono abbinati, non risolti.** Richiesta e route vengono collegate per metodo e percorso: `medium` se il percorso è identico, `low` se combacia solo la parte finale (URL base o prefisso di montaggio sconosciuti). Le richieste fatte con un tuo wrapper (`api(path)`), gli URL costruiti lontano dalla chiamata, lo smistamento scritto a mano e le route in repository separati non vengono collegati.
 - **Solo candidati.** `check` e `dead` producono candidati da confermare; `VERIFIED_DEAD` non autorizza una cancellazione.
 - **Cosa viene indicizzato.** Dipendenze incluse, cartelle di build, file ignorati da Git, link simbolici, file oltre 1 MB e file minificati sono esclusi; aggiungi pattern in `.cgignore`.
 - **Dati locali.** `.code-graph/graph.db` contiene metadati ed estratti di sorgente. Si esclude da solo da Git; non pubblicarlo. Vedi [PRIVACY.md](PRIVACY.md).

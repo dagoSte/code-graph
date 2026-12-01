@@ -40,7 +40,7 @@
     $('search').focus();
   }
   function overview() {
-    hideViews();state.view='overview';
+    hideViews();state.view='overview';agentUI.refresh();
     state.navigation++; state.inspection++;
     $('graph-panel').hidden=true; $('inspector').hidden=true; $('workspace').classList.remove('has-symbol'); $('overview').hidden=false; state.symbol=null; state.area='.';
     const p=state.project, box=$('overview'); box.replaceChildren(el('span',tr("PANORAMICA"),'eyebrow'),el('h1',p.name),el('p',p.path));
@@ -79,7 +79,15 @@
     for(const b of document.querySelectorAll('[data-area]'))b.classList.toggle('selected',b.dataset.area===id);
     await Promise.all([renderGraph(), search()]);
   }
+  function titleBlock(){
+    // The drawing's title block: which index the map comes from, so a reader can tell a stale map from a fresh one.
+    const box=$('title-block'), p=state.project||{}, select=$('confidence');
+    const rows=[['PROGETTO',p.name||''],['REVISIONE',(p.content_revision||'').slice(0,12)],['ANALISI',p.indexed_at||''],['COLLEGAMENTI',select.options[select.selectedIndex]?.textContent||'']];
+    box.replaceChildren(...rows.map(([key,value])=>{const cell=document.createElement('div');cell.append(el('dt',tr(key)),el('dd',value));return cell;}));
+    box.setAttribute('aria-label',tr('Cartiglio'));box.hidden=false;
+  }
   async function renderGraph() {
+    titleBlock();agentUI.refresh();
     const sequence=++state.graphSequence, generation=state.generation;
     $('graph-loading').hidden=false;
     try {
@@ -291,6 +299,7 @@
   const panels=window.createCgPanels({state,el,tr,api,projectUrl,sourceBlock,showError,hideViews});
   const featureUI=window.createCgFeatures({state,el,tr,api,projectUrl,sourceBlock,showError,hideViews,selectSymbol});
   const flowUI=window.createCgFlows({state,el,tr,api,projectUrl,showError,hideViews,selectSymbol,openFeature:id=>featureUI.open(false,id)});
+  const agentUI=window.createCgAgent({state,el,tr});
   const guideUI=window.createCgGuide({state,el,tr,api,projectUrl,hideViews,showError,openFeatures:()=>featureUI.open(),chooseArea});
   const changeUI=window.createCgChange?.({state,el,tr,api,projectUrl,hideViews,showError,selectSymbol});
   const usageGuide=$('usage-guide');

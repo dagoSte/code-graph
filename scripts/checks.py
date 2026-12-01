@@ -5,6 +5,7 @@ import inspect
 import json
 from pathlib import Path
 import re
+import runpy
 
 
 def findings(project):
@@ -27,15 +28,22 @@ def findings(project):
                     elif isinstance(node,ast.Call):call_nodes.setdefault((path,node.lineno,getattr(node.func,'attr',None) or getattr(node.func,'id',None)),[]).append(node)
         return trees[path]
 
-    def add(rule, category, path, line, message, evidence=(), assumptions=(), uncertainties=(), reason='unknown', severity='warning', identity_message=None):
+    security = runpy.run_path(str(Path(__file__).with_name('security_checks.py')))
+    redact, for_prompt = security['redact'], security['for_prompt']
+
+    def add(rule, category, path, line, message, evidence=(), assumptions=(), uncertainties=(), reason='unknown', severity='warning', identity_message=None, prompt=None):
         text = project._read(path)[line-1].strip() if path in project.files and line > 0 else ''
         # Line movement does not change this identity; duplicate occurrences remain ambiguous.
         # Keep saved-baseline identities stable when the displayed wording is translated.
         fingerprint = hashlib.sha256(json.dumps([rule, path, text, message if identity_message is None else identity_message], sort_keys=True).encode()).hexdigest()
-        results.append(dict(rule_id=rule, category=category, severity=severity, file=path, line=line, message=message,
-                            evidence=list(evidence) or [dict(file=path, line=line, text=text)], assumptions=list(assumptions),
+        # Any rule may quote a source line; a key written on that line never leaves unredacted (output, MCP, saved baselines).
+        evidence = [dict(item, text=redact(item['text'])) if isinstance(item.get('text'), str) else item
+                    for item in (list(evidence) or [dict(file=path, line=line, text=text)])]
+        results.append(dict(rule_id=rule, category=category, severity=severity, file=path, line=line, message=redact(message),
+                            evidence=evidence, assumptions=list(assumptions),
                             uncertainties=list(uncertainties) + (['partial_syntax'] if path in partial else []),
-                            resolution_reason=reason, fingerprint=fingerprint))
+                            resolution_reason=reason, fingerprint=fingerprint,
+                            **({'prompt': prompt} if prompt else {})))
 
     def symbol(sid): return project._symbol(sid)
 
@@ -248,6 +256,8 @@ def findings(project):
     for row in db.execute('SELECT c.line,f.path,c.name,s.name AS target FROM edges e JOIN calls c ON c.id=e.call_id JOIN files f ON f.id=c.file_id JOIN symbols s ON s.id=e.callee_id WHERE f.lang="php" AND c.name!=s.name AND lower(c.name)=lower(s.name)'):
         add('php_case','maintenance',row['path'],row['line'],f"letter case: {row['name']} / {row['target']}",reason='php_case_insensitive_name',severity='info',
             identity_message=f"maiuscole: {row['name']} / {row['target']}")
+    security['findings'](project, add)
+    runpy.run_path(str(Path(__file__).with_name('http_links.py')))['findings'](project, add)
     counts={}
     for item in results: counts[item['fingerprint']]=counts.get(item['fingerprint'],0)+1
     for item in results:

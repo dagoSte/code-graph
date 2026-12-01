@@ -1,4 +1,4 @@
-:root { color-scheme: light dark; font: 16px/1.65 system-ui, sans-serif; color: #242424; background: #fafaf8; }
+:root { color-scheme: light dark; font: 16px/1.65 system-ui, sans-serif; color: #1C1F24; background: #F4F2EC; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 header, main { max-width: 980px; margin: auto; padding: 24px; }
@@ -7,7 +7,7 @@ header a { color: inherit; font-weight: 700; text-decoration: none; }
 main { padding-bottom: 80px; overflow-wrap: anywhere; }
 h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.7em 0 .65em; scroll-margin-top: 24px; }
 h1 { font-size: 2rem; }
-a { color: #175da8; text-underline-offset: 3px; }
+a { color: #9E2A14; text-underline-offset: 3px; }
 a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 p, ul, ol, pre, table { margin: 1em 0; }
 li { margin: .4em 0; }
@@ -18,8 +18,8 @@ table { display: block; overflow: auto; border-collapse: collapse; }
 th, td { padding: 10px 12px; text-align: left; vertical-align: top; border: 1px solid #d8d8d2; }
 th { background: #eeeee8; }
 @media (prefers-color-scheme: dark) {
-  :root { color: #e7e7e0; background: #191a19; }
-  a { color: #8bbcff; }
+  :root { color: #e7e7e0; background: #15171A; }
+  a { color: #FF9A80; }
   header, th, td { border-color: #42443f; }
   code, pre, th { background: #292b27; }
 }

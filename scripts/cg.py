@@ -1906,6 +1906,13 @@ def analysis_inputs(root=None, catalog=None):
 
 
 _SEARCH_MODULE = {}
+_HTTP_MODULE = {}
+
+
+def http_module():
+    if not _HTTP_MODULE:
+        _HTTP_MODULE.update(runpy.run_path(str(Path(__file__).with_name('http_links.py'))))
+    return _HTTP_MODULE
 
 
 def search_module():
@@ -2016,6 +2023,9 @@ def cmd_index(a):
                        [(fid, ids[r["owner"]], r["name"], r["receiver"], r["kind"], r["line"]) for r in ex.references])
         db.executemany("INSERT INTO observations(file_id,owner_id,kind,callee,line,value,value_kind) VALUES(?,?,?,?,?,?,?)",
                        [(fid, ids[o["owner"]], o["kind"], o["callee"], o["line"], o["value"], o["value_kind"]) for o in ex.observations])
+        db.executemany("INSERT INTO observations(file_id,owner_id,kind,callee,line,value,value_kind) VALUES(?,?,?,?,?,?,?)",
+                       [(fid, ids[o["owner"]], o["kind"], o["callee"], o["line"], o["value"], o["value_kind"])
+                        for o in http_module()['extract'](rel, lang, src.decode('utf-8', 'replace'), ex.syms)])
         if lang == 'php':
             # Internal provenance is deleted with its file; IDs bind it to the exact fact, not a line guess.
             for table, value_kind, facts in (('symbol_refs','reference_id',ex.references),('calls','call_id',ex.calls)):
@@ -2583,6 +2593,8 @@ def resolve(db):
         for t in targets:
             out.append((caller, t, cid, conf))
     db.executemany("INSERT INTO edges VALUES(?,?,?,?)", out)
+    # HTTP request -> route handler: the only edges allowed across languages (method + path evidence, at most medium).
+    http_edges = http_module()['link'](db)
     db.execute("UPDATE symbol_refs SET target_id=NULL")
     for reference_id, fid, owner, name, receiver, ref_kind in db.execute("SELECT id,file_id,owner_id,name,receiver,kind FROM symbol_refs").fetchall():
         targets = []
@@ -2628,7 +2640,7 @@ def resolve(db):
                     scope = syms[scope][3]
         if len(targets) == 1:
             db.execute("UPDATE symbol_refs SET target_id=? WHERE id=?", (targets[0], reference_id))
-    return len(out)
+    return len(out) + http_edges
 
 
 # ----------------------------------------------------------------- query helpers
@@ -3170,6 +3182,35 @@ def cmd_dead(a):
           f"(strings, routes, DI): read before removing. Always test before removing.")
 
 
+def cmd_routes(a):
+    db = connect(a.root)
+    result = http_module()['report'](db)
+    if a.unlinked:
+        result['requests'] = [r for r in result['requests'] if not r['links']]
+    if a.json:
+        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        return
+    def where(item):
+        return f"{item['symbol'] or '(module)'} {item['file']}:{item['line']}"
+    if not a.unlinked:
+        print(f"routes ({len(result['routes'])}):")
+        for route in result['routes'][:a.limit]:
+            print(f"  {route['method']:7} {route['path']:40} -> {where(route['handler'])}  [{route['framework']}]")
+    print(f"requests ({len(result['requests'])}):")
+    for request in result['requests'][:a.limit]:
+        head = f"  {request['method']:7} {request['path']:40} {request['file']}:{request['line']}"
+        if request['links']:
+            for link in request['links']:
+                print(f"{head} -> {where(link)} ({link['confidence']})")
+                head = ' ' * len(head)
+        else:
+            print(f"{head} -> no endpoint found")
+            if a.unlinked:
+                print(f"    ask your agent: {request['prompt']}")
+    print(f"-- {result['linked']} requests linked, {result['unlinked']} without an endpoint. Matched by method and path, "
+          "not by a resolved call: confirm in the source." + ("" if a.unlinked else " --unlinked adds a ready request for your agent."))
+
+
 def cmd_check(a):
     import runpy
     from types import SimpleNamespace
@@ -3188,6 +3229,8 @@ def cmd_check(a):
         else:
             for item in items[:a.limit]:
                 print(f"[{item['category']}] {item['rule_id']}: {item['file']}:{item['line']} {item['message']}")
+                if item['category'] == 'security':
+                    print(f"    ask your agent: {item['prompt']}")
             print(f"-- {len(items)} findings, {result['omitted']} omitted. These are static CANDIDATES, not bug probabilities. Diagnostics: {len(diagnostics)} groups; use --include-diagnostics.")
 
 
@@ -3535,7 +3578,7 @@ START_HERE_HELP = """start here:
   review --base HEAD         what a change touched: signatures, calls, findings
 
 explore:   find, show, callers, callees, path, context, source, map, flows, architecture,
-           features, prepare, explore (dashboard), export (offline HTML)
+           routes, features, prepare, explore (dashboard), export (offline HTML)
 advanced:  index, stats, check, dead, catalog, change, mcp, selftest
 
 Every command takes --root PROJECT before the command name; COMMAND --help for its options."""
@@ -3580,7 +3623,7 @@ COMMAND_HELP = {
                  "max_chars": "budget in characters; overrides --budget", "json": JSON_HELP,
                  "profile": "what the context is for: understand, change, debug or review",
                  "line": "pick the definition that contains this line when the name is ambiguous", "min_conf": CONF_HELP}),
-    "check": ("static candidates for defects: wrong argument counts, missing methods, call cycles between files, PHP name clashes",
+    "check": ("static candidates for defects: wrong argument counts, missing methods, call cycles between files, PHP name clashes; security: keys written in the source, secrets named for the browser bundle, Stripe webhooks without a signature check",
               {"limit": "findings to show", "json": JSON_HELP, "include_diagnostics": "also list parser and analysis diagnostics"}),
     "dead": ("definitions nothing calls in the graph, with a verdict on how sure that is",
              {"all": "also show ambiguous and unverified candidates", "limit": "candidates to show"}),
@@ -3596,6 +3639,8 @@ COMMAND_HELP = {
                 "plan": "accepted for compatibility; verify always proposes tests and never runs them",
                 "min_conf": CONF_HELP, "depth": "caller levels to follow", "json": JSON_HELP}),
     "architecture": ("observations on the project structure and the resources it declares", {"json": JSON_HELP}),
+    "routes": ("HTTP routes, the requests that call them and the requests with no endpoint found; matched by method and path",
+               {"unlinked": "only requests with no endpoint found", "limit": "entries to show in each list", "json": JSON_HELP}),
     "features": ("feature cards: groups of related code with their entry points", {"query": "only features matching these words",
                                                                                    "json": JSON_HELP}),
     "flows": ("functional map: declared purposes, their code references and witnessed direct links; technical candidates are separate",
@@ -3690,6 +3735,7 @@ def build_parser():
     s = sub.add_parser('verify', help='propone test pertinenti senza eseguirli');s.add_argument('target');s.add_argument('--file',action='store_true');s.add_argument('--plan',action='store_true')
     s.add_argument('--min-conf',choices=CONF_RANK,default='medium');s.add_argument('--depth',type=int,choices=range(1,6),default=3);s.add_argument('--json',action='store_true');s.set_defaults(fn=cmd_analysis)
     s = sub.add_parser('architecture',help='osservazioni e dichiarazioni di risorse');s.add_argument('--json',action='store_true');s.set_defaults(fn=cmd_analysis)
+    s=sub.add_parser('routes');s.add_argument('--unlinked',action='store_true');s.add_argument('--limit',type=positive_int,default=60);s.add_argument('--json',action='store_true');s.set_defaults(fn=cmd_routes)
     s=sub.add_parser('features',help='schede funzionalità e punti di partenza');s.add_argument('--query',default='');s.add_argument('--json',action='store_true');s.set_defaults(fn=cmd_features)
     s=sub.add_parser('flows');s.add_argument('query',nargs='?',default='');s.add_argument('--limit',type=positive_int,default=25);s.add_argument('--max-chars',type=positive_int,default=12000);s.add_argument('--min-conf',choices=CONF_RANK,default='medium');s.add_argument('--json',action='store_true');s.set_defaults(fn=cmd_flows)
     s=sub.add_parser('prepare',help='pacchetto evidenze per una modifica di funzionalità');s.add_argument('feature',nargs='?');s.add_argument('--symbol');s.add_argument('--verify-symbol',action='append',default=[]);s.add_argument('--intent',default='');s.add_argument('--max-chars',type=positive_int,default=12000);s.add_argument('--min-conf',choices=CONF_RANK,default='medium');s.add_argument('--depth',type=int,choices=range(1,4),default=2);s.add_argument('--json',action='store_true');s.set_defaults(fn=cmd_features)

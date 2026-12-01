@@ -58,11 +58,12 @@ Every command takes `--root <repo>` **before** the command name. The full refere
 | `impact <path> --file` | Impact of every symbol in a file |
 | `path <A> <B>` | Shortest call path found |
 | `context <sym> [--max-chars 4000] [--profile change] [--json]` | Context within a budget with reserved relations, windows and explicit omissions |
-| `check [--json] [--include-diagnostics]` | Candidates: arity, missing methods, PHP duplicates and letter case, call cycles between files |
+| `check [--json] [--include-diagnostics]` | Candidates: arity, missing methods, PHP duplicates and letter case, call cycles between files; security: hardcoded keys (redacted), secrets named for the browser bundle, Stripe webhooks without a signature check |
 | `dead [--all]` | Symbols without known callers, also checked against the text of recognised code, templates and configuration |
 | `review [--base REF] [--staged] [--json]` | Diff, baseline comparison and test plan with provenance |
 | `verify <sym> [--file] --plan [--depth 5] [--json]` | Recognised tests and support, with call chains; a proposal only |
 | `architecture [--json]` | Resource observations, declarations and candidate relations |
+| `routes [--unlinked] [--json]` | HTTP routes and the requests that reach them, matched by method and path (`medium` exact, `low` suffix); the matches are graph edges, so `impact`/`callers` on a handler cross from backend to frontend |
 | `stats [--json]` | Index coverage, edges and dynamic calls |
 | `explore [--workspace <folder>] [--no-open]` | Local dashboard with project choice, sources, impact and tests |
 | `export [--symbol <sym>] [--depth 2] [--output <file.html>] [--force]` | Call-graph HTML with search, zoom, draggable nodes, filters and neighbour navigation |

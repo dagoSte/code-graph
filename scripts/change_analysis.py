@@ -86,6 +86,11 @@ def summary_callers(project, verification):
     return {sid:project._symbol(sid)['name'] for sid in ids}
 
 
+def _family(project,path):
+    lang=(project.files.get(path) or {}).get('lang')
+    return 'js' if lang in ('javascript','typescript','tsx') else lang
+
+
 def plan(project, roots, confidence='medium', depth=3, with_targets=False, runner_root=None):
     commands = runpy.run_path(str(Path(__file__).with_name('test_commands.py')))
     detector = commands['Commands'](project, runner_root)
@@ -99,8 +104,11 @@ def plan(project, roots, confidence='medium', depth=3, with_targets=False, runne
                            role='test_file' if commands['js_test_file'](target) else 'test_case');test_targets.setdefault(sid,set()).add(sid)
         impact=project.impact(sid,confidence,depth)
         truncated=truncated or impact['truncated'];frontier+=sum(item['distance']==depth for item in impact['items'])
+        family=_family(project,project._symbol(sid)['file'])
         for item in impact['items']:
             role=item['role']
+            # Callers reached over an HTTP link (another language) test the client, not this code, and need another runner.
+            if _family(project,item['symbol']['file'])!=family:continue
             if role=='test_case' or commands['python_test_case'](item['symbol']) or commands['js_test_file'](item['symbol']):
                 item=dict(item,role='test_file' if commands['js_test_file'](item['symbol']) else 'test_case')
                 test_targets.setdefault(item['symbol']['id'],set()).add(sid)

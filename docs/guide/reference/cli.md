@@ -7,7 +7,7 @@ Every command runs on the project given by `--root` (default: the current folder
 Values in **Default** apply when the option is left out. The JSON answers of the main commands are described in [Formats](formats.md).
 
 - **Start here:** [`start`](#start) · [`locate`](#locate) · [`search`](#search) · [`impact`](#impact) · [`verify`](#verify) · [`review`](#review)
-- **Explore:** [`find`](#find) · [`show`](#show) · [`callers`](#callers) · [`callees`](#callees) · [`path`](#path) · [`context`](#context) · [`source`](#source) · [`map`](#map) · [`flows`](#flows) · [`architecture`](#architecture) · [`features`](#features) · [`prepare`](#prepare) · [`explore`](#explore) · [`export`](#export)
+- **Explore:** [`find`](#find) · [`show`](#show) · [`callers`](#callers) · [`callees`](#callees) · [`path`](#path) · [`context`](#context) · [`source`](#source) · [`map`](#map) · [`flows`](#flows) · [`architecture`](#architecture) · [`routes`](#routes) · [`features`](#features) · [`prepare`](#prepare) · [`explore`](#explore) · [`export`](#export)
 - **Index and maintenance:** [`index`](#index) · [`stats`](#stats) · [`check`](#check) · [`dead`](#dead) · [`catalog`](#catalog) · [`selftest`](#selftest)
 - **Agents:** [`mcp`](#mcp) · [`change`](#change)
 
@@ -261,6 +261,20 @@ cg [--root ROOT] architecture [-h] [--json]
 |---|---|---|---|
 | `--json` | print the machine-readable JSON answer |  |  |
 
+### routes
+
+HTTP routes, the requests that call them and the requests with no endpoint found; matched by method and path.
+
+```text
+cg [--root ROOT] routes [-h] [--unlinked] [--limit LIMIT] [--json]
+```
+
+| Argument | Meaning | Default | Values |
+|---|---|---|---|
+| `--unlinked` | only requests with no endpoint found |  |  |
+| `--limit` `LIMIT` | entries to show in each list | `60` |  |
+| `--json` | print the machine-readable JSON answer |  |  |
+
 ### features
 
 Feature cards: groups of related code with their entry points.
@@ -353,7 +367,7 @@ cg [--root ROOT] stats [-h] [--json]
 
 ### check
 
-Static candidates for defects: wrong argument counts, missing methods, call cycles between files, PHP name clashes.
+Static candidates for defects: wrong argument counts, missing methods, call cycles between files, PHP name clashes; security: keys written in the source, secrets named for the browser bundle, Stripe webhooks without a signature check.
 
 ```text
 cg [--root ROOT] check [-h] [--limit LIMIT] [--json] [--include-diagnostics]

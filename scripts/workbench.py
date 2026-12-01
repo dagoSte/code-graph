@@ -20,6 +20,8 @@ ProjectData = QUERY['ProjectData']
 StaleIndex = QUERY['StaleIndex']
 RETRIEVAL_GUIDANCE = runpy.run_path(str(Path(__file__).with_name('agent_queries.py')))['RETRIEVAL_GUIDANCE']
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
+FONT_FILES = ('ibm-plex-sans-latin-400-normal.woff2', 'ibm-plex-sans-latin-500-normal.woff2', 'ibm-plex-sans-latin-600-normal.woff2',
+              'ibm-plex-mono-latin-400-normal.woff2', 'ibm-plex-mono-latin-500-normal.woff2')
 GUIDE_ROOT = ASSETS.parent / 'docs/guide'
 GUIDE_FILES = frozenset(path.relative_to(GUIDE_ROOT).as_posix() for path in GUIDE_ROOT.rglob('*')
                         if path.is_file() and not path.is_symlink() and path.suffix in ('.md', '.py', '.toml', '.json', '.txt'))
@@ -365,7 +367,7 @@ def create_server(engine, workspace, port=0, initial=None, runner=None, flow_fac
             self.send_response(code)
             for key, value in {'Content-Type': kind, 'Content-Length': str(len(raw)), 'Cache-Control': 'no-store',
                                'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-                               'Content-Security-Policy': f"default-src 'none'; script-src 'self' {graph_script}; style-src 'self' {graph_style}; connect-src 'self'; frame-src blob:; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'", **(extra or {})}.items():
+                               'Content-Security-Policy': f"default-src 'none'; script-src 'self' {graph_script}; style-src 'self' {graph_style}; connect-src 'self'; frame-src blob:; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'", **(extra or {})}.items():
                 self.send_header(key, value)
             self.end_headers()
             self.wfile.write(raw)
@@ -390,7 +392,9 @@ def create_server(engine, workspace, port=0, initial=None, runner=None, flow_fac
             parsed = urlsplit(self.path)
             if not self.allowed(parsed.path.startswith('/api/')):
                 return
-            assets = {'/': ('workbench.html', 'text/html; charset=utf-8'), '/workbench.js': ('workbench.js', 'text/javascript; charset=utf-8'), '/workbench-i18n.js': ('workbench-i18n.js', 'text/javascript; charset=utf-8'), '/workbench-panels.js': ('workbench-panels.js', 'text/javascript; charset=utf-8'), '/workbench-features.js': ('workbench-features.js', 'text/javascript; charset=utf-8'), '/workbench-flows.js': ('workbench-flows.js', 'text/javascript; charset=utf-8'), '/workbench-icon.svg': ('workbench-icon.svg', 'image/svg+xml'), '/usage-guide.css': ('usage-guide.css', 'text/css; charset=utf-8'), '/workbench-guide.js': ('workbench-guide.js', 'text/javascript; charset=utf-8'), '/workbench-change.js': ('workbench-change.js', 'text/javascript; charset=utf-8'), '/workbench.css': ('workbench.css', 'text/css; charset=utf-8')}
+            assets = {'/': ('workbench.html', 'text/html; charset=utf-8'), '/workbench.js': ('workbench.js', 'text/javascript; charset=utf-8'), '/workbench-i18n.js': ('workbench-i18n.js', 'text/javascript; charset=utf-8'), '/workbench-panels.js': ('workbench-panels.js', 'text/javascript; charset=utf-8'), '/workbench-features.js': ('workbench-features.js', 'text/javascript; charset=utf-8'), '/workbench-flows.js': ('workbench-flows.js', 'text/javascript; charset=utf-8'), '/workbench-icon.svg': ('workbench-icon.svg', 'image/svg+xml'), '/usage-guide.css': ('usage-guide.css', 'text/css; charset=utf-8'), '/workbench-guide.js': ('workbench-guide.js', 'text/javascript; charset=utf-8'), '/workbench-change.js': ('workbench-change.js', 'text/javascript; charset=utf-8'), '/workbench-agent.js': ('workbench-agent.js', 'text/javascript; charset=utf-8'), '/workbench.css': ('workbench.css', 'text/css; charset=utf-8')}
+            # Self-hosted fonts (SIL OFL, assets/fonts/OFL.txt): a fixed list, so no path from the URL reaches the disk.
+            assets.update({'/fonts/'+name: ('fonts/'+name, 'font/woff2') for name in FONT_FILES})
             if parsed.path in assets:
                 name, kind = assets[parsed.path]
                 self.send(200, (ASSETS / name).read_bytes(), kind)

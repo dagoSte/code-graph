@@ -79,10 +79,6 @@ The agent can build or refresh the index, find likely code, trace callers and pr
 
 The [agent guide](docs/guide/guides/agents-and-mcp.md) has more prompts and setup options. The [dashboard](#dashboard) and [command line](#cli) are also available for direct use.
 
-https://github.com/user-attachments/assets/8d89e17a-3238-4023-a3dd-3d8de4d1cc3d
-
-[Download the English overview with captions · MP4](https://github.com/dagoSte/code-graph/releases/download/v1.9.0/code-graph-1.9.0-overview-en.mp4)
-
 **Benchmark.** With the same 4,000-character answer budget, the historical fix file appeared in the first five candidates for **28 of 44** scorable bugs, up from **17 of 44**. [Benchmark methods and results](#benchmarks)
 
 <picture>
@@ -229,9 +225,11 @@ The [coding-agent studies](benchmarks/LIVE_RESULTS.md) report outcomes, token co
 
 A local web app on `127.0.0.1` with a random port and a session token; browsing and search never start a model. English or Italian, light, dark or system theme. Press **⌘K / Ctrl+K** to search.
 
+**Ask your agent.** A column on the right stays on screen in every view. It turns what you are looking at (the project, an area, the selected function, your search) into ready requests for Claude Code or Codex: pick one, complete it, copy it into the agent chat. Nothing is sent from the dashboard.
+
 **Symbol neighbourhood, impact and tests.** Click any function to see its callers and callees as a graph, the source with registered references, every callsite in both directions, and the tests reached through caller chains (listed, never run). The **Agent context** tab builds a packet for that symbol within a character budget.
 
-![ChangeFlow.edit with its callers, callees and the Impact and tests tab listing the eight connected test cases with their callsites](docs/images/symbol-impact.png)
+![prepare with its callers and callees on the map, ready requests about it in the Ask your agent column, and the Impact and tests tab listing the connected test cases](docs/images/symbol-impact.png)
 
 <details>
 <summary><strong>More views: project guide, architecture and resources, efficiency</strong></summary>
@@ -375,7 +373,8 @@ Every command takes `--root <project>` **before** the command name. Run `index` 
 | `features [--query words]` / `prepare [card] …` | Feature cards, entry points and a context packet for a feature change. |
 | `verify <sym> --plan` | Readable test plan with per-test and aggregate argv; `--json` keeps structured evidence. A proposal: nothing is run. |
 | `review [--base REF] [--staged]` | Readable baseline, findings and test summary; `--json` keeps the full structured diff analysis. |
-| `check` / `dead [--all]` | Candidates: arity, missing methods, duplicates, cycles; symbols without known callers. |
+| `check` / `dead [--all]` | Candidates: arity, missing methods, duplicates, cycles, security (hardcoded keys, secrets named for the browser, unverified Stripe webhooks); symbols without known callers. |
+| `routes [--unlinked]` | HTTP routes (Express/Hono, Next.js, Flask, FastAPI, Django, Laravel, Go, Spring) and the requests that reach them (`fetch`, axios, `requests`/`httpx`, Go `net/http`, Dart `http`/dio); each match becomes a graph edge, so `impact` on a handler shows the frontend code that calls it. |
 | `architecture` / `stats` | Resource observations kept apart from calls; index coverage. |
 | `export [--symbol <sym>] [--depth 2]` | A self-contained offline HTML graph (no server, network or CDN). |
 | `explore` / `mcp` | The dashboard; the MCP server on stdio. |
@@ -441,6 +440,7 @@ Each language has a written contract: what is resolved, and where the analysis d
 
 - **A guide, not a proof.** Confidence `high`, `medium` and `low` describe how a call was resolved, not that it runs. Dynamic dispatch, reflection, dependency injection and string-registered routes can leave edges missing or wrong.
 - **Lexical, not semantic.** Search matches the words you use, their roots and a small list of common programming synonyms; it does not translate a question or use embeddings. Ask the agent to reformulate a request into code terms — the [agent search guide](docs/AGENT_SEARCH.md) does this.
+- **HTTP links are matched, not resolved.** A request and a route are linked by method and path: `medium` for an exact path, `low` when only the end of the path matches (unknown base URL or mount prefix). Requests sent through your own wrapper (`api(path)`), URLs built far from the call, hand-written dispatch and routes in separate repositories are not linked.
 - **Candidates only.** `check` and `dead` produce candidates to confirm; `VERIFIED_DEAD` does not authorise a deletion.
 - **What is indexed.** Vendored dependencies, build folders, Git-ignored files, symlinks, files over 1 MB and minified files are skipped; add globs to `.cgignore`.
 - **Local data.** `.code-graph/graph.db` contains metadata and source excerpts. It excludes itself from Git; do not publish it. See [PRIVACY.md](PRIVACY.md).
