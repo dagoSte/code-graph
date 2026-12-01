@@ -12,7 +12,7 @@ It listens on `127.0.0.1` on a random port, with a session token in the address.
 never start a model. Choose a project folder inside `--workspace` (default: your home folder) and press
 **Analyze project**. The interface is in English or Italian, with light, dark or system theme.
 
-![Overview of a project in the dashboard](../../images/overview-light.png)
+![Overview of a project in the dashboard](../../images/overview-dark.png)
 
 ## What you can do
 

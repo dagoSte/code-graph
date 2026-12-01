@@ -365,7 +365,15 @@ window.createCgChange=function({state,el,tr,api,hideViews,showError,selectSymbol
     ui.askTimer=setTimeout(pollAsks,1000);
   }
 
-  return {open};
+  /* Used by the "Ask your agent" column: the same consent dialog, the same client list, a change opened by id. */
+  async function agents(){const result=await api('/api/agents');ui.agents=result.clients;ui.consent=result.consent;return result;}
+  async function consent(){if(!ui.consent){await agents();}if(!ui.consent)await askConsent();return ui.consent;}
+  async function show(id){
+    if(ui.generation!==state.generation)Object.assign(ui,{generation:state.generation,changes:[],change:null,id:null,view:null,events:[],next:0,asks:[],symbol:null,drafts:{}});
+    ui.id=id;ui.view=null;await open(true);
+  }
+
+  return {open,agents,consent,show};
 };
 /* Exposed for the shared path-rule table in tests/change_browser.py. */
 window.createCgChange.editable=editablePath;

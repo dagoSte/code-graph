@@ -81,10 +81,7 @@ La [guida per gli agenti](docs/guide/guides/agents-and-mcp.md) raccoglie altri p
 
 **Benchmark.** Con lo stesso limite di 4.000 caratteri per risposta, il file della correzione storica è comparso fra i primi cinque candidati in **28 casi su 44** valutabili, rispetto ai **17 su 44** di partenza. [Metodo e risultati dei benchmark](#benchmarks)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" alt="La dashboard di code-graph che analizza il proprio repository: file indicizzati, definizioni, chiamate risolte, riferimenti registrati e aree trovate con evidenze">
-</picture>
+<img src="docs/images/overview-dark.png" alt="La dashboard di code-graph che analizza il proprio repository: file indicizzati, definizioni, chiamate risolte, riferimenti registrati e aree trovate con evidenze">
 
 ## Perché code-graph
 

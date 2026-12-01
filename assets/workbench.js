@@ -299,7 +299,7 @@
   const panels=window.createCgPanels({state,el,tr,api,projectUrl,sourceBlock,showError,hideViews});
   const featureUI=window.createCgFeatures({state,el,tr,api,projectUrl,sourceBlock,showError,hideViews,selectSymbol});
   const flowUI=window.createCgFlows({state,el,tr,api,projectUrl,showError,hideViews,selectSymbol,openFeature:id=>featureUI.open(false,id)});
-  const agentUI=window.createCgAgent({state,el,tr});
+  const agentUI=window.createCgAgent({state,el,tr,api,showError,change:()=>changeUI});
   const guideUI=window.createCgGuide({state,el,tr,api,projectUrl,hideViews,showError,openFeatures:()=>featureUI.open(),chooseArea});
   const changeUI=window.createCgChange?.({state,el,tr,api,projectUrl,hideViews,showError,selectSymbol});
   const usageGuide=$('usage-guide');

@@ -149,3 +149,14 @@ h1,h2,h3{text-wrap:balance}p{text-wrap:pretty}
 #workspace.has-symbol #agent-dock .hint{display:none}
 #workspace.has-symbol #agent-prompt{min-height:78px}
 @media(max-width:1000px){#workspace.has-symbol #agent-dock .hint{display:block}}
+#agent-client{width:auto;min-width:96px}
+.agent-mode,.agent-status{margin:0;font-size:12px;color:var(--muted)}
+.agent-status:empty{display:none}
+.agent-suggestion.change{border-style:dashed}
+#agent-output{display:flex;flex-direction:column;gap:8px}
+.agent-answer{border:1px solid var(--ink);background:var(--canvas);padding:8px 10px}
+.agent-answer summary{cursor:pointer;font-size:12px;font-family:var(--font-mono)}
+.agent-answer-text{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 var(--font-mono);margin:8px 0 0;max-height:420px;overflow:auto}
+/* The mark: drawing-sheet frame, ink nodes, one signal node; solid and dashed links like the map. */
+.brand svg.cg-mark{width:33px;height:33px;border:0;padding:0;background:transparent;fill:none;stroke:var(--ink);stroke-width:1.8}
+.cg-mark .dashed{stroke-dasharray:2.6 2.2}.cg-mark .fill{fill:var(--ink);stroke:none}.cg-mark .signal{fill:var(--signal);stroke:none}

@@ -81,10 +81,7 @@ The [agent guide](docs/guide/guides/agents-and-mcp.md) has more prompts and setu
 
 **Benchmark.** With the same 4,000-character answer budget, the historical fix file appeared in the first five candidates for **28 of 44** scorable bugs, up from **17 of 44**. [Benchmark methods and results](#benchmarks)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" alt="The code-graph dashboard analysing its own repository: indexed files, definitions, resolved callsites, registered references and areas found with evidence">
-</picture>
+<img src="docs/images/overview-dark.png" alt="The code-graph dashboard analysing its own repository: indexed files, definitions, resolved callsites, registered references and areas found with evidence">
 
 ## Why code-graph
 

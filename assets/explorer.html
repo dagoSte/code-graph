@@ -99,7 +99,7 @@
     button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
     header,aside,[data-theme=dark] header,[data-theme=dark] aside{background:var(--paper);color:var(--ink);border-color:var(--ink)}
     header{border-bottom:1px solid var(--ink)}
-    .brand-icon{background:transparent;color:var(--ink);border:1px solid var(--ink);border-radius:0}
+    .brand-icon{background:transparent;border:0;border-radius:0}.cg-mark{width:34px;height:34px;fill:none;stroke:var(--ink);stroke-width:1.8}.cg-mark .dashed{stroke-dasharray:2.6 2.2}.cg-mark .fill{fill:var(--ink);stroke:none}.cg-mark .signal{fill:var(--signal);stroke:none}
     main,[data-theme=dark] main{background-color:var(--paper);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:20px 20px}
     .toolbar button{box-shadow:none}
     .edge,[data-theme=dark] .edge{stroke:var(--ink);stroke-width:1.4;opacity:1}
@@ -123,7 +123,7 @@
 </head>
 <body>
   <header>
-    <div class="brand"><div class="brand-icon" aria-hidden="true">⌘</div><div><h1>code-graph <span>/ esplora</span></h1><div id="project"></div></div></div>
+    <div class="brand"><div class="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" class="cg-mark"><rect x="1.5" y="1.5" width="29" height="29"/><path d="M9.5 13.5 L14.3 20"/><path class="dashed" d="M22.5 13.5 L17.7 20"/><rect class="fill" x="6.5" y="7.5" width="6" height="6"/><rect x="19.5" y="7.5" width="6" height="6"/><circle class="signal" cx="16" cy="22.5" r="3.6"/></svg></div><div><h1>code-graph <span>/ esplora</span></h1><div id="project"></div></div></div>
     <div class="snapshot"><div id="summary"></div><div id="indexed"></div></div>
   </header>
   <div class="workspace">

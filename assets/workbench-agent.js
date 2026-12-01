@@ -1,67 +1,94 @@
 'use strict';
 /* "Ask your agent": a column that is always on screen. It turns what the dashboard shows (the project, an area,
-   a selected function, a search) into ready requests for Claude Code or Codex. Nothing is sent from here: the
-   person reads, completes and copies the request into the agent chat. */
-window.createCgAgent=({state,el,tr})=>{
+   a selected function, a search) into ready requests, and runs them with Codex or Claude on request:
+   - a question runs read-only (POST /api/ask) and its answer streams into the column;
+   - a change is created (POST /api/changes) and its plan starts; editing still waits for approval in
+     "Change with an agent".
+   Nothing runs without a click and the session consent the change flow already asks for. */
+window.createCgAgent=({state,el,tr,api,showError,change})=>{
   const $=id=>document.getElementById(id);
   const it=()=>window.cgI18n&&window.cgI18n.language==='it';
   // Names come from the analysed project: only plain identifier and path characters reach a request.
   const safe=value=>{const text=String(value||'').trim();return /^[\w./:@+~\- ]{1,120}$/.test(text)?text:'';};
   const blank=()=>it()?'[descrivi la modifica]':'[describe the change]';
-  let selected=-1;
+  const PLACEHOLDER=/\[(descrivi la modifica|describe the change)\]/;
+  let selected=-1,kind='ask',runs=[],timer=0,clients=null;
 
   function suggestions(){
     const items=[], detail=state.view==='graph'&&state.symbol!==null?state.detail:null, query=safe($('search')?.value);
     if(detail&&safe(detail.name)){
       const name=safe(detail.name), where=`${safe(detail.file)}:${detail.line}`;
       items.push(it()?
-        [`Cosa si rompe se cambio ${name}?`,`Usa code-graph per mostrarmi cosa può rompersi se modifico ${name} (${where}): i chiamanti fino a tre livelli, i client HTTP che la raggiungono e i test da lanciare. Non modificare ancora niente.`]:
-        [`What breaks if I change ${name}?`,`Use code-graph to show me what could break if I change ${name} (${where}): its callers up to three levels, the HTTP clients that reach it and the tests to run. Do not edit yet.`]);
+        [`Cosa si rompe se cambio ${name}?`,`Usa code-graph per mostrarmi cosa può rompersi se modifico ${name} (${where}): i chiamanti fino a tre livelli, i client HTTP che la raggiungono e i test da lanciare. Non modificare niente.`,'ask']:
+        [`What breaks if I change ${name}?`,`Use code-graph to show me what could break if I change ${name} (${where}): its callers up to three levels, the HTTP clients that reach it and the tests to run. Do not edit anything.`,'ask']);
       items.push(it()?
-        [`Spiegami ${name}`,`Usa code-graph per spiegarmi cosa fa ${name} (${where}), chi la chiama e cosa chiama, con riferimenti a file e riga.`]:
-        [`Explain ${name}`,`Use code-graph to explain what ${name} (${where}) does, who calls it and what it calls, with file and line references.`]);
+        [`Spiegami ${name}`,`Usa code-graph per spiegarmi cosa fa ${name} (${where}), chi la chiama e cosa chiama, con riferimenti a file e riga.`,'ask']:
+        [`Explain ${name}`,`Use code-graph to explain what ${name} (${where}) does, who calls it and what it calls, with file and line references.`,'ask']);
       items.push(it()?
-        [`Modifica ${name}`,`Usa code-graph per preparare questa modifica a ${name} (${where}): ${blank()}. Mostrami i punti da cambiare, l'impatto e i test da lanciare, poi il piano prima di modificare.`]:
-        [`Change ${name}`,`Use code-graph to prepare this change to ${name} (${where}): ${blank()}. Show me the places to edit, the impact and the tests to run, then the plan before editing.`]);
+        [`Modifica ${name}`,`Modifica ${name} (${where}): ${blank()}.`,'change']:
+        [`Change ${name}`,`Change ${name} (${where}): ${blank()}.`,'change']);
     }else if(state.view==='graph'&&state.area&&state.area!=='.'){
       const area=safe($('area-name')?.textContent)||safe(state.area);
       if(area)items.push(it()?
-        [`Spiegami l'area ${area}`,`Usa code-graph per spiegarmi l'area ${area}: i suoi file, i punti d'ingresso e il codice fuori dall'area che dipende da lei, con riferimenti a file e riga.`]:
-        [`Explain the ${area} area`,`Use code-graph to explain the ${area} area: its files, entry points and the code outside it that depends on it, with file and line references.`]);
+        [`Spiegami l'area ${area}`,`Usa code-graph per spiegarmi l'area ${area}: i suoi file, i punti d'ingresso e il codice fuori dall'area che dipende da lei, con riferimenti a file e riga.`,'ask']:
+        [`Explain the ${area} area`,`Use code-graph to explain the ${area} area: its files, entry points and the code outside it that depends on it, with file and line references.`,'ask']);
     }
     if(query)items.push(it()?
-      [`Trova il codice per «${query}»`,`Usa code-graph per trovare il codice di questa richiesta: ${query}. Mostrami i punti candidati con file e riga, i loro chiamanti e i test da lanciare.`]:
-      [`Find the code for “${query}”`,`Use code-graph to find the code for this request: ${query}. Show me the candidate places with file and line references, their callers and the tests to run.`]);
+      [`Trova il codice per «${query}»`,`Usa code-graph per trovare il codice di questa richiesta: ${query}. Mostrami i punti candidati con file e riga, i loro chiamanti e i test da lanciare.`,'ask']:
+      [`Find the code for “${query}”`,`Use code-graph to find the code for this request: ${query}. Show me the candidate places with file and line references, their callers and the tests to run.`,'ask']);
     // With a function selected the column is shared with its detail: keep its own requests and one general one.
     const general=(it()?[
-      ['Dove intervengo per una richiesta?',`Usa code-graph per indagare questa modifica: ${blank()}. Mostrami dove intervenire con riferimenti a file e riga, cosa potrebbe esserne toccato e quali test lanciare. Mostrami il piano prima di modificare.`],
-      ['Cosa va sistemato?','Usa code-graph per eseguire check su questo progetto. Raggruppa i rilievi di sicurezza e i possibili difetti, conferma ciascuno nel sorgente e proponi le correzioni più piccole con i test da lanciare. Non modificare ancora niente.'],
-      ['Richieste HTTP senza endpoint','Usa code-graph per elencare le richieste HTTP di questo progetto che non raggiungono nessuna route e, per ciascuna, dimmi se l\'endpoint manca, è stato rinominato o sta in un altro servizio, con file e riga. Non modificare ancora niente.'],
-      ['Rivedi la mia ultima modifica','Usa code-graph per rivedere cosa ha toccato la mia modifica rispetto a HEAD: firme cambiate, nuovi rilievi e test da lanciare.'],
-      ['Spiegami questo progetto','Usa code-graph per spiegarmi come è organizzato questo progetto: le aree principali, i punti d\'ingresso e come si chiamano tra loro, con riferimenti a file e riga.']
+      ['Dove intervengo per una richiesta?',`Usa code-graph per indagare questa modifica: ${blank()}. Mostrami dove intervenire con riferimenti a file e riga, cosa potrebbe esserne toccato e quali test lanciare. Non modificare niente.`,'ask'],
+      ['Cosa va sistemato?','Usa code-graph per eseguire check su questo progetto. Raggruppa i rilievi di sicurezza e i possibili difetti, conferma ciascuno nel sorgente e proponi le correzioni più piccole con i test da lanciare. Non modificare niente.','ask'],
+      ['Richieste HTTP senza endpoint','Usa code-graph per elencare le richieste HTTP di questo progetto che non raggiungono nessuna route e, per ciascuna, dimmi se l\'endpoint manca, è stato rinominato o sta in un altro servizio, con file e riga. Non modificare niente.','ask'],
+      ['Rivedi la mia ultima modifica','Usa code-graph per rivedere cosa ha toccato la mia modifica rispetto a HEAD: firme cambiate, nuovi rilievi e test da lanciare.','ask'],
+      ['Spiegami questo progetto','Usa code-graph per spiegarmi come è organizzato questo progetto: le aree principali, i punti d\'ingresso e come si chiamano tra loro, con riferimenti a file e riga.','ask'],
+      ['Fai una modifica',`${blank()}.`,'change']
     ]:[
-      ['Where do I change the code for a request?',`Use code-graph to investigate this change: ${blank()}. Show me where to intervene with file and line references, what could be affected and which tests to run. Show me the plan before editing.`],
-      ['What needs fixing?','Use code-graph to run check on this project. Group the security findings and the possible defects, confirm each one in the source and propose the smallest fixes with the tests to run. Do not edit yet.'],
-      ['HTTP requests with no endpoint','Use code-graph to list the HTTP requests in this project that reach no route and, for each one, tell me whether the endpoint is missing, was renamed or lives in another service, with file and line references. Do not edit yet.'],
-      ['Review my last change','Use code-graph to review what my change touched compared with HEAD: changed signatures, new findings and the tests to run.'],
-      ['Explain this project','Use code-graph to explain how this project is organised: its main areas, entry points and how they call each other, with file and line references.']
+      ['Where do I change the code for a request?',`Use code-graph to investigate this change: ${blank()}. Show me where to intervene with file and line references, what could be affected and which tests to run. Do not edit anything.`,'ask'],
+      ['What needs fixing?','Use code-graph to run check on this project. Group the security findings and the possible defects, confirm each one in the source and propose the smallest fixes with the tests to run. Do not edit anything.','ask'],
+      ['HTTP requests with no endpoint','Use code-graph to list the HTTP requests in this project that reach no route and, for each one, tell me whether the endpoint is missing, was renamed or lives in another service, with file and line references. Do not edit anything.','ask'],
+      ['Review my last change','Use code-graph to review what my change touched compared with HEAD: changed signatures, new findings and the tests to run.','ask'],
+      ['Explain this project','Use code-graph to explain how this project is organised: its main areas, entry points and how they call each other, with file and line references.','ask'],
+      ['Make a change',`${blank()}.`,'change']
     ]);
     items.push(...(detail?general.slice(0,1):general));
     return items;
   }
 
+  function mode(){
+    const change=kind==='change';
+    $('agent-run').textContent=change?tr('Crea la modifica e prepara il piano'):tr('Esegui con l’agente');
+    $('agent-mode').textContent=change?tr('Modifica: l’agente prepara il piano in una copia isolata; cambia i file solo dopo la tua approvazione in «Modifica con un agente».'):tr('Domanda in sola lettura: l’agente legge il codice con code-graph e non modifica niente.');
+  }
+
   function choose(items,index){
-    selected=index;
+    selected=index;kind=items[index][2];
     $('agent-prompt').value=items[index][1];
     for(const [position,node] of [...$('agent-suggestions').children].entries())node.setAttribute('aria-pressed',String(position===index));
-    $('agent-copied').textContent='';
+    $('agent-copied').textContent='';$('agent-status').textContent='';mode();
+    const hole=PLACEHOLDER.exec(items[index][1]);
+    if(hole&&kind==='change'){const box=$('agent-prompt');box.focus({preventScroll:true});box.setSelectionRange(hole.index,hole.index+hole[0].length);}
   }
 
   function refresh(){
     const box=$('agent-suggestions');if(!box)return;
     const items=suggestions(),keep=$('agent-prompt').value&&selected<0;
-    box.replaceChildren(...items.map(([label],index)=>{const node=el('button',label,'agent-suggestion');node.type='button';node.setAttribute('aria-pressed','false');node.onclick=()=>choose(items,index);return node;}));
+    box.replaceChildren(...items.map(([label,,type],index)=>{const node=el('button',label,'agent-suggestion'+(type==='change'?' change':''));node.type='button';node.setAttribute('aria-pressed','false');node.onclick=()=>choose(items,index);return node;}));
     if(!keep)choose(items,0);
+    loadClients();
+  }
+
+  async function loadClients(){
+    if(clients||!change())return;
+    try{
+      const result=await change().agents();clients=result.clients||[];
+      const select=$('agent-client'),usable=clients.filter(c=>c.available);
+      select.replaceChildren(...clients.map(c=>{const o=el('option',(c.client==='codex'?'Codex':'Claude')+(c.available?'':' · '+tr('non disponibile')));o.value=c.client;o.disabled=!c.available;return o;}));
+      if(usable.length)select.value=usable[0].client;
+      $('agent-run').disabled=!usable.length;
+      if(!usable.length)$('agent-status').textContent=tr('Nessun agente installato: installa e collega Codex o Claude Code.');
+    }catch(error){clients=null;}
   }
 
   async function copy(){
@@ -71,10 +98,57 @@ window.createCgAgent=({state,el,tr})=>{
     $('agent-copied').textContent=tr('Copiata: incollala nella chat dell’agente.');
   }
 
+  async function post(path,body){return api(path,{method:'POST',body:JSON.stringify({generation:state.generation,...body})});}
+
+  async function run(){
+    const text=$('agent-prompt').value.trim(),client=$('agent-client').value;
+    if(!text){$('agent-status').textContent=tr('Scrivi la richiesta.');return;}
+    const hole=PLACEHOLDER.exec(text);
+    if(hole){const box=$('agent-prompt');box.focus();box.setSelectionRange(box.value.indexOf(hole[0]),box.value.indexOf(hole[0])+hole[0].length);$('agent-status').textContent=tr('Completa la parte tra parentesi quadre prima di eseguire.');return;}
+    if(!client){$('agent-status').textContent=tr('Nessun agente installato: installa e collega Codex o Claude Code.');return;}
+    if(!await change().consent()){$('agent-status').textContent=tr('Serve il consenso per far partire un agente.');return;}
+    $('agent-run').disabled=true;
+    try{
+      if(kind==='change'){
+        const reviewer=client==='codex'?'claude':'codex';
+        const created=await post('/api/changes',{intent:text,author:client,reviewer});
+        await post('/api/change/action',{id:created.data.id,action:'plan'});
+        $('agent-status').textContent=tr('Modifica creata: l’agente sta preparando il piano.');
+        await change().show(created.data.id);
+      }else{
+        const detail=state.view==='graph'&&state.symbol!==null?state.detail:null;
+        const result=await post('/api/ask',{client,question:text,...(detail?{symbol:`${detail.file}:${detail.line} ${detail.name}`}:{})});
+        runs.unshift({run:result.run,client:result.client,question:text,status:result.status,events:[],next:0,result:null});runs=runs.slice(0,4);
+        $('agent-status').textContent='';renderRuns();poll();
+      }
+    }finally{$('agent-run').disabled=false;}
+  }
+
+  function renderRuns(){
+    const box=$('agent-output');
+    box.replaceChildren(...runs.map((item,index)=>{
+      const block=el('details',undefined,'agent-answer');block.open=index===0;
+      const status=item.status==='done'?tr('completata'):['running','starting'].includes(item.status)?tr('in corso…'):tr(item.status||'');
+      block.append(el('summary',`${item.client==='codex'?'Codex':'Claude'} · ${status} · ${item.question.slice(0,70)}${item.question.length>70?'…':''}`));
+      const answer=item.result&&(item.result.text||item.result.summary);
+      if(answer)block.append(el('pre',String(answer).slice(0,12000),'agent-answer-text'));
+      else{const last=item.events.slice(-1)[0],inner=last&&(last.data&&last.data.kind?last.data:last);block.append(el('p',inner?String(inner.text||(inner.data&&(inner.data.name||inner.data.command||inner.data.path))||inner.kind||'').slice(0,200):tr('L’agente sta partendo…'),'hint'));}
+      return block;
+    }));
+  }
+
+  async function poll(){
+    clearTimeout(timer);const open=runs.filter(item=>['starting','running'].includes(item.status));if(!open.length)return;
+    try{for(const item of open){const result=await api('/api/ask/events?'+new URLSearchParams({run:item.run,since:String(item.next)}));item.events.push(...result.events);item.next=result.events.length?result.events[result.events.length-1].seq:item.next;item.status=result.status;item.result=result.result;}renderRuns();}
+    catch(error){showError(error);return;}
+    timer=setTimeout(poll,1000);
+  }
+
   $('agent-copy').onclick=()=>copy().catch(()=>{$('agent-copied').textContent=tr('Copia non riuscita: seleziona il testo e copialo a mano.');});
-  $('agent-prompt').addEventListener('input',()=>{selected=-1;$('agent-copied').textContent='';});
-  let timer=0;
-  $('search').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(refresh,350);});
-  window.addEventListener('cg-preferences',()=>{selected=0;$('agent-prompt').value='';refresh();});
+  $('agent-run').onclick=()=>run().catch(error=>{$('agent-run').disabled=false;showError(error);});
+  $('agent-prompt').addEventListener('input',()=>{selected=-1;$('agent-copied').textContent='';$('agent-status').textContent='';});
+  let typing=0;
+  $('search').addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(refresh,350);});
+  window.addEventListener('cg-preferences',()=>{selected=0;$('agent-prompt').value='';refresh();renderRuns();});
   return {refresh};
 };
