@@ -79,6 +79,10 @@ L’agente può creare o aggiornare l’indice, trovare il codice pertinente, ri
 
 La [guida per gli agenti](docs/guide/guides/agents-and-mcp.md) raccoglie altri prompt e opzioni di configurazione. Puoi anche usare direttamente la [dashboard](#dashboard) o la [riga di comando](#cli).
 
+<a href="https://github.com/dagoSte/code-graph/releases/download/v1.9.0/code-graph-launch-30s.mp4"><img src="docs/images/launch-preview.gif" width="100%" alt="code-graph in 30 secondi: dove cambio, cosa si rompe, quali test; risposte vere su Prometheus, poi la dashboard e i numeri"></a>
+
+[Guarda il film di 30 secondi con l’audio · MP4](https://github.com/dagoSte/code-graph/releases/download/v1.9.0/code-graph-launch-30s.mp4)
+
 **Benchmark.** Con lo stesso limite di 4.000 caratteri per risposta, il file della correzione storica è comparso fra i primi cinque candidati in **28 casi su 44** valutabili, rispetto ai **17 su 44** di partenza. [Metodo e risultati dei benchmark](#benchmarks)
 
 <img src="docs/images/overview-dark.png" alt="La dashboard di code-graph che analizza il proprio repository: file indicizzati, definizioni, chiamate risolte, riferimenti registrati e aree trovate con evidenze">

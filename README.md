@@ -79,6 +79,10 @@ The agent can build or refresh the index, find likely code, trace callers and pr
 
 The [agent guide](docs/guide/guides/agents-and-mcp.md) has more prompts and setup options. The [dashboard](#dashboard) and [command line](#cli) are also available for direct use.
 
+<a href="https://github.com/dagoSte/code-graph/releases/download/v1.9.0/code-graph-launch-30s.mp4"><img src="docs/images/launch-preview.gif" width="100%" alt="code-graph in 30 seconds: where do I change, what breaks, which tests; real answers from Prometheus, then the dashboard and the numbers"></a>
+
+[Watch the 30-second film with sound · MP4](https://github.com/dagoSte/code-graph/releases/download/v1.9.0/code-graph-launch-30s.mp4)
+
 **Benchmark.** With the same 4,000-character answer budget, the historical fix file appeared in the first five candidates for **28 of 44** scorable bugs, up from **17 of 44**. [Benchmark methods and results](#benchmarks)
 
 <img src="docs/images/overview-dark.png" alt="The code-graph dashboard analysing its own repository: indexed files, definitions, resolved callsites, registered references and areas found with evidence">
