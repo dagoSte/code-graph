@@ -12,7 +12,9 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
   const safe=value=>{const text=String(value||'').trim();return /^[\w./:@+~\- ]{1,120}$/.test(text)?text:'';};
   const blank=()=>it()?'[descrivi la modifica]':'[describe the change]';
   const PLACEHOLDER=/\[(descrivi la modifica|describe the change)\]/;
-  let selected=-1,kind='ask',runs=[],timer=0,clients=null,viewing=null;
+  // The column keeps the last KEEP runs of this page; older ones are dropped, never silently replaced mid-run.
+  const KEEP=20;
+  let selected=-1,kind='ask',runs=[],timer=0,clients=null,viewing=null,expanded=false;
 
   function suggestions(){
     const items=[], detail=state.view==='graph'&&state.symbol!==null?state.detail:null, query=safe($('search')?.value);
@@ -59,6 +61,9 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
   function mode(){
     const change=kind==='change';
     $('agent-run').textContent=change?tr('Crea la modifica e prepara il piano'):tr('Esegui con l’agente');
+    document.querySelector('.agent-kind [role=radiogroup]').setAttribute('aria-label',tr('Tipo di richiesta'));
+    for(const node of document.querySelectorAll('.agent-kind [data-kind]'))node.setAttribute('aria-checked',String(node.dataset.kind===kind));
+    $('agent-prompt').placeholder=change?tr('Descrivi la modifica: cosa deve cambiare e dove.'):tr('Scrivi una domanda sul progetto, per esempio: come funziona il login? dove si calcolano i prezzi?');
     $('agent-mode').textContent=change?tr('Modifica: l’agente prepara il piano in una copia isolata; cambia i file solo dopo la tua approvazione in «Modifica con un agente».'):tr('Domanda in sola lettura: l’agente legge il codice con code-graph e non modifica niente.');
   }
 
@@ -119,23 +124,33 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
         const detail=state.view==='graph'&&state.symbol!==null?state.detail:null;
         const result=await post('/api/ask',{client,question:text,...(detail?{symbol:`${detail.file}:${detail.line} ${detail.name}`}:{})});
         const item={run:result.run,client:result.client,question:text,status:result.status,events:[],next:0,result:null,started:Date.now()};
-        runs.unshift(item);runs=runs.slice(0,4);
+        runs.unshift(item);runs=runs.filter((run,index)=>index<KEEP||['starting','running'].includes(run.status));
         $('agent-status').textContent='';renderRuns();openRun(item);poll();
       }
     }finally{$('agent-run').disabled=false;}
   }
 
+  // One line per run: status, time, agent and question; the answer opens in the run window.
   function renderRuns(){
-    const box=$('agent-output');
-    box.replaceChildren(...runs.map((item,index)=>{
-      const block=el('details',undefined,'agent-answer');block.open=index===0;
-      const status=label(item.status);
-      block.append(el('summary',`${item.client==='codex'?'Codex':'Claude'} · ${status} · ${item.question.slice(0,70)}${item.question.length>70?'…':''}`));
+    const box=$('agent-output'),section=$('agent-history');
+    section.hidden=!runs.length;section.classList.toggle('expanded',expanded);
+    $('agent-history-count').textContent=runs.length?`· ${runs.length}`:'';
+    const toggle=$('agent-history-toggle');
+    toggle.hidden=runs.length<2;toggle.setAttribute('aria-expanded',String(expanded));
+    toggle.textContent=expanded?tr('Mostra solo l’ultima'):tr('Mostra tutte');
+    $('agent-history-clear').hidden=!runs.some(item=>!['starting','running'].includes(item.status));
+    box.replaceChildren(...runs.map(item=>{
+      const row=el('button',undefined,'agent-row status-'+(['starting','running'].includes(item.status)?'running':item.status||'running'));row.type='button';
+      row.setAttribute('aria-label',`${tr('Apri')}: ${item.question.slice(0,120)}`);
+      const time=new Date(item.started||Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+      const meta=el('span',undefined,'agent-row-meta');
+      meta.append(el('span','', 'dot'),el('span',`${time} · ${item.client==='codex'?'Codex':'Claude'} · ${label(item.status)}`));
+      row.append(meta,el('span',item.question,'agent-row-question'));
       const answer=item.result&&(item.result.text||item.result.summary);
-      if(answer)block.append(el('pre',String(answer).slice(0,12000),'agent-answer-text'));
-      else{const last=item.events.slice(-1)[0],inner=last&&(last.data&&last.data.kind?last.data:last);block.append(el('p',inner?String(inner.text||(inner.data&&(inner.data.name||inner.data.command||inner.data.path))||inner.kind||'').slice(0,200):tr('L’agente sta partendo…'),'hint'));}
-      const open=el('button',tr('Apri'),'open');open.type='button';open.onclick=()=>openRun(item);block.append(open);
-      return block;
+      if(answer)row.append(el('span',String(answer).slice(0,280),'agent-row-preview'));
+      else if(['starting','running'].includes(item.status)){const last=item.events.slice(-1)[0];row.append(el('span',last?step(last).slice(0,160)||last.kind:tr('L’agente sta partendo…'),'agent-row-preview step'));}
+      row.onclick=()=>openRun(item);
+      const li=el('li');li.append(row);return li;
     }));
     renderDialog();
   }
@@ -181,6 +196,11 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
   $('agent-run-close').onclick=()=>$('agent-run-dialog').close();
   $('agent-run-copy').onclick=async()=>{const text=$('agent-run-answer').textContent;try{await navigator.clipboard.writeText(text);}catch{}};
   $('agent-run-stop').onclick=async()=>{if(!viewing)return;try{const result=await post('/api/ask/cancel',{run:viewing.run});viewing.status=['starting','running'].includes(result.status)?result.status:'running';renderRuns();poll();}catch(error){showError(error);}};
+  // The kind is explicit: a free request keeps the kind shown here, whatever suggestion came before.
+  for(const node of document.querySelectorAll('.agent-kind [data-kind]'))node.onclick=()=>{kind=node.dataset.kind;mode();};
+  $('agent-clear').onclick=()=>{selected=-1;kind='ask';$('agent-prompt').value='';for(const node of $('agent-suggestions').children)node.setAttribute('aria-pressed','false');$('agent-copied').textContent='';$('agent-status').textContent='';mode();$('agent-prompt').focus();};
+  $('agent-history-toggle').onclick=()=>{expanded=!expanded;renderRuns();};
+  $('agent-history-clear').onclick=()=>{runs=runs.filter(item=>['starting','running'].includes(item.status));expanded=false;renderRuns();};
   $('agent-copy').onclick=()=>copy().catch(()=>{$('agent-copied').textContent=tr('Copia non riuscita: seleziona il testo e copialo a mano.');});
   $('agent-run').onclick=()=>run().catch(error=>{$('agent-run').disabled=false;showError(error);});
   $('agent-prompt').addEventListener('input',()=>{selected=-1;$('agent-copied').textContent='';$('agent-status').textContent='';});

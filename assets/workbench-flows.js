@@ -16,7 +16,16 @@ window.createCgFlows = ({state,el,tr,api,projectUrl,showError,hideViews,selectSy
     if(data.status==='budget_insufficient'){box.append(el('p',tr('Budget insufficiente: restringi la ricerca.'),'warning'));return;}
     box.append(el('p',tr('I nomi descrivono lo scopo dichiarato dal progetto. Le frecce mostrano solo chiamate dirette con evidenze, non un ordine di esecuzione.'),'hint'));
     const tools=el('div',undefined,'flow-summary');tools.append(el('span',data.nodes.length+' '+tr('funzionalità'),'tag'),el('span',data.links.length+' '+tr('collegamenti mostrati'),'tag'),button('Scarica mappa JSON',()=>download(data)));box.append(tools);
-    if(data.status==='partial')box.append(el('p',tr('Mappa parziale: controlla le omissioni nel JSON o restringi la ricerca.'),'warning'));
+    if(data.status==='partial'){
+      // Say what is missing: the declared map (features, links) or only the secondary list of technical candidates.
+      const om=data.omissions||{},gone=k=>!!om[k]&&(om[k].total===null||om[k].omitted>0);
+      const deep=data.links.some(l=>l.witnesses_output&&l.witnesses_output.omitted!==0)||data.nodes.some(n=>(n.references||[]).some(r=>r.candidates_total===null));
+      if(!gone('nodes')&&!gone('links')&&!gone('shared_references')&&!deep&&gone('entrypoint_candidates')&&data.nodes.length)
+        box.append(el('p',tr(`Mappa completa: ${data.nodes.length} funzionalità e ${data.links.length} collegamenti. Omessi ${om.entrypoint_candidates.omitted??'?'} candidati tecnici per stare nel limite della risposta.`),'hint'));
+      else if((gone('nodes')||gone('links'))&&om.nodes&&om.links&&om.nodes.total!==null&&om.links.total!==null)
+        box.append(el('p',tr(`Mappa parziale: mostrate ${data.nodes.length} funzionalità su ${om.nodes.total} e ${data.links.length} collegamenti su ${om.links.total}. Restringi la ricerca.`),'warning'));
+      else box.append(el('p',tr('Mappa parziale: controlla le omissioni nel JSON o restringi la ricerca.'),'warning'));
+    }
     for(const issue of data.issues)box.append(el('p',issue.message,'warning'));
     if(!data.nodes.length)box.append(el('p',tr(data.declarations_status==='no_declared_features'?'Nessun flusso dichiarato: i candidati tecnici qui sotto non ne stabiliscono lo scopo.':'Nessuna funzionalità corrispondente.'),'hint'));
     const board=el('div',undefined,'flow-board'),cards=el('div',undefined,'flow-cards'),byId=new Map();
