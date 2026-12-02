@@ -273,7 +273,7 @@ for declarations, limits and examples. Open **User guide** in the dashboard head
 
 Hand a change to Codex or Claude and follow it to integration. One model writes, the other reviews, and the two decisive steps stay with you:
 
-**Analyze → Understand → Plan (✅ you approve) → Change → Verify → Review and integrate (✅ you decide)**
+**Analyze → Understand → Plan (you approve) → Change → Verify → Review and integrate (you decide)**
 
 ![Change with an agent: the six steps, the impact map, the change description with author and reviewer, and the agent panel](docs/images/change-flow.png)
 
@@ -493,7 +493,7 @@ code-graph is free to use, and it grows with the people who use it, report what 
 <a id="support"></a>
 ### Support development
 
-If code-graph helps you, [leave a star on GitHub](https://github.com/dagoSte/code-graph) ⭐ and support my work with a contribution on Ko-fi.
+If code-graph helps you, [leave a star on GitHub](https://github.com/dagoSte/code-graph) and support my work with a contribution on Ko-fi.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/J3K52ADG60)
 
@@ -506,7 +506,7 @@ Code contributors appear on GitHub's [contributors page](https://github.com/dago
 - **Report a problem or suggest an idea** in the [issues](https://github.com/dagoSte/code-graph/issues). For a security problem, follow [SECURITY.md](SECURITY.md).
 - **Contribute** with a [pull request](https://github.com/dagoSte/code-graph/pulls); run `selftest` and the test suite first. Contributions are accepted under the project's [license](LICENSE.md).
 - **Tell us how it goes** on your projects: what helped the agent, what was missing, what the graph could not see.
-- **Star the repository** ⭐ and share it if it helps your team.
+- **Star the repository** and share it if it helps your team.
 
 ---
 

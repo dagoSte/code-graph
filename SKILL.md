@@ -103,7 +103,7 @@ Prefer targeted searches and source ranges to keep the context small, reading mo
 
 ## Change flow with agents
 
-The fixed flow **Analyze → Understand → Plan (✅ user) → Change → Verify → Review and integrate (✅ user)** runs from the dashboard's **Change with an agent** section or with `change`. Contract, states and formats: [Change with an agent](docs/guide/guides/change-flow.md).
+The fixed flow **Analyze → Understand → Plan (the user approves) → Change → Verify → Review and integrate (the user decides)** runs from the dashboard's **Change with an agent** section or with `change`. Contract, states and formats: [Change with an agent](docs/guide/guides/change-flow.md).
 
 The engine refreshes the worktree index before plan, edit and review. The shared guidance asks for one `cg_locate` call with the request first, `cg_search` queries in code terms and confirmation from the source; the limit of three reformulations is an instruction to the model, not a runtime block. The next edit receives the verification, the test output and the previous review besides the feedback. Questions in the dashboard get the same read-only guidance. [Agent search contract](docs/AGENT_SEARCH.md).
 

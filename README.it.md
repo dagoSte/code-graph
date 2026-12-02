@@ -273,7 +273,7 @@ spiega dichiarazioni, limiti ed esempi. Apri **Guida all’uso** nell’intestaz
 
 Affida una modifica a Codex o Claude e seguila fino all’integrazione. Un modello scrive, l’altro rilegge, e i due passi decisivi restano tuoi:
 
-**Analizza → Capisci → Piano (✅ approvi tu) → Modifica → Verifica → Revisione e integrazione (✅ decidi tu)**
+**Analizza → Capisci → Piano (approvi tu) → Modifica → Verifica → Revisione e integrazione (decidi tu)**
 
 ![Modifica con un agente: i sei passi, la mappa d’impatto, la descrizione della modifica con autore e revisore e il pannello dell’agente](docs/images/change-flow.png)
 
@@ -493,7 +493,7 @@ code-graph è libero da usare e cresce con chi lo usa, segnala cosa il grafo non
 <a id="support"></a>
 ### Sostieni lo sviluppo
 
-Se code-graph ti è utile, [lascia una stella su GitHub](https://github.com/dagoSte/code-graph) ⭐ e sostieni il mio lavoro con un contributo su Ko-fi.
+Se code-graph ti è utile, [lascia una stella su GitHub](https://github.com/dagoSte/code-graph) e sostieni il mio lavoro con un contributo su Ko-fi.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/J3K52ADG60)
 
@@ -506,7 +506,7 @@ Chi contribuisce al codice compare nella [pagina dei contributori](https://githu
 - **Segnala un problema o proponi un’idea** nelle [issue](https://github.com/dagoSte/code-graph/issues). Per un problema di sicurezza segui [SECURITY.md](SECURITY.md).
 - **Contribuisci** con una [pull request](https://github.com/dagoSte/code-graph/pulls); esegui prima `selftest` e la suite di test. I contributi sono accettati con la [licenza](LICENSE.md) del progetto.
 - **Raccontaci come va** sui tuoi progetti: cosa ha aiutato l’agente, cosa mancava, cosa il grafo non vedeva.
-- **Lascia una stella** ⭐ al repository e condividilo se aiuta il tuo team.
+- **Lascia una stella** al repository e condividilo se aiuta il tuo team.
 
 ---
 

@@ -2777,7 +2777,7 @@ def cmd_edges(a, direction):
         if ext:
             print(f"  external/unresolved ({len(ext)}): " + ", ".join(ext[:40]))
         if dyn:
-            print('  ⚠ dynamic calls at lines: ' + ", ".join(str(u[3]) for u in dyn))
+            print('  note: dynamic calls at lines: ' + ", ".join(str(u[3]) for u in dyn))
 
 
 def impact_traversal(db, roots, depth, min_conf, max_nodes=2000, references=None):
@@ -2856,7 +2856,7 @@ def cmd_impact(a):
         print('affected tests: ' + ", ".join(sorted(tests)[:30]))
     dyn = db.execute("SELECT COUNT(*) FROM calls WHERE dynamic=1").fetchone()[0]
     if dyn:
-        print(f"⚠ {dyn} dynamic calls in the project are not in the graph: check with rg -n -w <name> before changing signatures.")
+        print(f"note: {dyn} dynamic calls in the project are not in the graph: check with rg -n -w <name> before changing signatures.")
 
 
 def cmd_path(a):
