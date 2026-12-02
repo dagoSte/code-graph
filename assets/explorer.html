@@ -285,7 +285,7 @@
       }
       drawGraph();
       details();
-      fit();
+      frame();
       $('empty').hidden = state.visible.length > 0;
       const suffix = candidates.length > VIEW_LIMIT ? (data.language==='en'?` · view limited to ${VIEW_LIMIT}: search or select a symbol`:` · vista limitata a ${VIEW_LIMIT}: cerca o seleziona un simbolo`) : '';
       $('view-count').textContent = `${state.visible.length} / ${candidates.length} ${data.language==='en'?'nodes':'nodi'} · ${state.edges.length} ${cgTr('collegamenti')}${suffix}`;
@@ -349,6 +349,18 @@
       state.scale = Math.min(1.15, Math.max(.02, Math.min((box.width - 50) / (maxX - minX), (box.height - 135) / (maxY - minY))));
       state.x = box.width / 2 - (minX + maxX) / 2 * state.scale;
       state.y = box.height / 2 + 14 - (minY + maxY) / 2 * state.scale;
+      transform();
+    }
+    // Opening view: the whole graph when it reads at that size; otherwise the selected symbol, centred at a
+    // readable zoom (node names at about 11 px). "Fit" still shows everything.
+    function frame() {
+      fit();
+      const point = state.selected !== null && state.positions.get(state.selected);
+      if (!point || state.scale >= .8) return;
+      const box = $('graph').getBoundingClientRect();
+      state.scale = .95;
+      state.x = box.width / 2 - point.x * state.scale;
+      state.y = box.height / 2 + 14 - point.y * state.scale;
       transform();
     }
     function zoom(factor, x, y) {
@@ -461,7 +473,7 @@
     $('summary').textContent = `${data.nodes.length} ${data.language==='en'?'nodes':'nodi'} · ${data.edges.length} ${cgTr('collegamenti')}`;
     $('indexed').textContent = `${data.language==='en'?'Indexed':'Indicizzato'} ${data.indexed_at}`;
     document.title = `code-graph · ${data.project}`;
-    new ResizeObserver(fit).observe($('graph'));
+    new ResizeObserver(frame).observe($('graph'));
     render();
   </script>
 </body>

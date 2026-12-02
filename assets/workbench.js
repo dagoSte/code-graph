@@ -173,10 +173,12 @@
     }
   }
   async function selectSymbol(id) {
-    clearError(); state.navigation++; state.inspection++; const sequence=++state.selection, generation=state.generation; $('inspection-content').replaceChildren(el('p',tr("Carico il sorgente…"),'hint'));
+    clearError(); state.navigation++; state.inspection++; const sequence=++state.selection, generation=state.generation, same=id===state.symbol, picks=state.tabPicks||0; $('inspection-content').replaceChildren(el('p',tr("Carico il sorgente…"),'hint'));
     const result=await api(projectUrl('/api/symbol',{id,fields:'source,references'}));
     if(sequence!==state.selection||generation!==state.generation)return;
-    hideViews();state.view='graph';state.lastSymbol=id;state.symbol=id; state.detail=result.data; state.tab='code';
+    hideViews();state.view='graph';state.lastSymbol=id;state.symbol=id; state.detail=result.data;
+    // Reloading the same function (a new confidence) keeps a tab picked while it loaded; a new function opens on its code.
+    if(!same||(state.tabPicks||0)===picks)state.tab='code';
     $('overview').hidden=true; $('graph-panel').hidden=false; $('inspector').hidden=false; $('workspace').classList.add('has-symbol');
     $('symbol-kind').textContent=`${state.detail.kind} · ${state.detail.language}`; $('symbol-name').textContent=state.detail.name; $('symbol-location').textContent=`${state.detail.file}:${state.detail.line}`;
     $('area-name').textContent=state.detail.name; $('area-caption').textContent=tr("VICINATO DEL SIMBOLO"); $('scope-note').textContent=tr("Collegamenti risolti e inferiti; scegli «Includi ipotesi» per i ricevitori sconosciuti.");
@@ -376,7 +378,7 @@
       }
     }catch(error){showError(error);}
   });
-  for(const button of document.querySelectorAll('[data-tab]'))button.addEventListener('click',()=>{state.tab=button.dataset.tab; renderInspection();});
+  for(const button of document.querySelectorAll('[data-tab]'))button.addEventListener('click',()=>{state.tab=button.dataset.tab;state.tabPicks=(state.tabPicks||0)+1; renderInspection();});
   window.addEventListener('message',event=>{if(event.source!==$('graph').contentWindow||event.data?.type!=='cg-select'||event.data.generation!==state.generation||event.data.view!==String(state.graphSequence)||$('graph-panel').hidden||!Number.isInteger(event.data.id)||!state.graphIds.has(event.data.id))return; selectSymbol(event.data.id).catch(showError);});
   $('download').addEventListener('click',async()=>{try{const generation=state.generation,navigation=state.navigation,name=state.project.name;const result=await api(projectUrl('/api/graph',{standalone:'1',...(state.symbol!==null?{id:state.symbol}:{})})); if(generation!==state.generation||navigation!==state.navigation)return;const url=URL.createObjectURL(new Blob([result.data.html],{type:'text/html'})); const a=el('a'); a.href=url; a.download=name.replace(/[^\w.-]/g,'_')+'-graph.html'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){showError(error);}});
   const mobileNavigation=matchMedia('(max-width:720px)');

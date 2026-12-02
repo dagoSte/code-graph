@@ -226,13 +226,13 @@ The [coding-agent studies](benchmarks/LIVE_RESULTS.md) report outcomes, token co
 
 A local web app on `127.0.0.1` with a random port and a session token; browsing and search never start a model. English or Italian, light, dark or system theme. Press **⌘K / Ctrl+K** to search.
 
-**Ask your agent.** A column on the right stays on screen in every view. It turns what you are looking at (the project, an area, the selected function, your search) into ready requests, and **Run with the agent** starts one with Codex or Claude after your consent for the session. A question runs read-only and opens a run window: every step as it happens (code-graph searches and reads, files, commands, token usage), the elapsed time, the answer with a copy button, and **Stop**. Minimise the window and the agent keeps working; reopen it from the column. A change is created in an isolated copy and its plan starts; files change only after you approve the plan in **Change with an agent**. You can also copy any request into the agent chat.
+**Ask your agent.** A column on the right stays on screen in every view. Write your own question about the project, or start from a ready request built from what you are looking at (the project, an area, the selected function, your search); a **Question | Change** switch says which kind it is. **Run with the agent** starts it with Codex or Claude after your consent for the session. A question runs read-only and opens a run window: every step as it happens (code-graph searches and reads, files, commands, token usage), the elapsed time, **Stop**, and then the answer, formatted, with a copy button. Minimise the window and the agent keeps working; the column lists the last 20 runs, one line each, and reopens any of them. When you select a function the request folds to its title, so the function's code and tests stay in view; **Write a request** opens it again. A change is created in an isolated copy and its plan starts; files change only after you approve the plan in **Change with an agent**. You can also copy any request into the agent chat.
 
-![The run window over the dashboard: a read-only question, each step the agent took with code-graph, the token usage and the answer (recorded with the test fixture client)](docs/images/agent-run.png)
+![The run window over the dashboard: a read-only question and its formatted answer, with the agent's steps folded below (recorded with the test fixture client)](docs/images/agent-run.png)
 
 **Symbol neighbourhood, impact and tests.** Click any function to see its callers and callees as a graph, the source with registered references, every callsite in both directions, and the tests reached through caller chains (listed, never run). The **Agent context** tab builds a packet for that symbol within a character budget.
 
-![prepare with its callers and callees on the map, ready requests about it in the Ask your agent column, and the Impact and tests tab listing the connected test cases](docs/images/symbol-impact.png)
+![prepare with its callers and callees on the map, the Ask your agent request folded to its title, and the Impact and tests tab listing the connected test cases](docs/images/symbol-impact.png)
 
 <details>
 <summary><strong>More views: project guide, architecture and resources, efficiency</strong></summary>

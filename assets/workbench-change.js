@@ -101,23 +101,25 @@ window.createCgChange=function({state,el,tr,api,hideViews,showError,selectSymbol
     return new Promise(resolve=>{
       const dialog=node('dialog','change-consent');dialog.setAttribute('aria-labelledby','change-consent-title');
       const title=node('h2',null,T('Consenso per gli agenti'));title.id='change-consent-title';
-      const clients=list(ui.agents||[],c=>node('li',null,node('strong',null,c.client==='codex'?'Codex':'Claude'),' · ',c.available?[c.version||T('versione non rilevata'),c.path||''].filter(Boolean).join(' · '):T('non disponibile')+(c.reason?' · '+c.reason:'')));
-      const table=node('table','change-table');
-      const head=node('tr',null,node('th',null,T('Client')),node('th',null,T('Modalità')),node('th',null,T('Cartella')),node('th',null,T('Confinamento')));
-      table.append(node('thead',null,head));const body=node('tbody');
-      for(const [client,mode,folder,sandbox] of [
-        ['Codex',T('Lettura'),T('Radice del progetto'),T('sandbox read-only · senza shell · approvazioni disattivate (never) · MCP di code-graph')],
-        ['Codex',T('Scrittura'),T('Solo la copia isolata .code-graph/worktrees/<id>, mai il tuo checkout'),T('sandbox workspace-write · senza shell: i test li esegue solo code-graph · approvazioni disattivate (never) · MCP di code-graph')],
-        ['Claude',T('Lettura'),T('Radice del progetto'),T('permission-mode plan · strumenti Read, Grep, Glob e solo l’MCP di code-graph · nessun hook o impostazione del progetto')],
-        ['Claude',T('Scrittura'),T('Solo la copia isolata .code-graph/worktrees/<id>, mai il tuo checkout'),T('permission-mode acceptEdits · Read, Grep, Glob, Edit, Write, senza Bash · solo l’MCP di code-graph · nessun hook o impostazione del progetto')]])
-        body.append(node('tr',null,node('td',null,client),node('td',null,mode),node('td',null,folder),node('td',null,sandbox)));
-      table.append(body);
+      // One block per client: what it is, then what it may do when reading and when writing.
+      const MODES={
+        codex:[[T('Lettura'),T('Radice del progetto'),T('sandbox read-only · senza shell · approvazioni disattivate (never) · MCP di code-graph')],
+               [T('Scrittura'),T('Solo la copia isolata .code-graph/worktrees/<id>, mai il tuo checkout'),T('sandbox workspace-write · senza shell: i test li esegue solo code-graph · approvazioni disattivate (never) · MCP di code-graph')]],
+        claude:[[T('Lettura'),T('Radice del progetto'),T('permission-mode plan · strumenti Read, Grep, Glob e solo l’MCP di code-graph · nessun hook o impostazione del progetto')],
+                [T('Scrittura'),T('Solo la copia isolata .code-graph/worktrees/<id>, mai il tuo checkout'),T('permission-mode acceptEdits · Read, Grep, Glob, Edit, Write, senza Bash · solo l’MCP di code-graph · nessun hook o impostazione del progetto')]]};
+      const known=ui.agents&&ui.agents.length?ui.agents:[{client:'codex'},{client:'claude'}];
+      const table=node('div','consent-clients',...known.filter(c=>MODES[c.client]).map(c=>{
+        const about=c.available?[c.version||T('versione non rilevata'),c.path||''].filter(Boolean).join(' · '):c.available===false?T('non disponibile')+(c.reason?' · '+c.reason:''):'';
+        const head=node('h3','consent-client-name',c.client==='codex'?'Codex':'Claude');if(about)head.append(node('small',null,about));
+        const modes=node('dl','consent-modes',...MODES[c.client].map(([mode,folder,limits])=>node('div','consent-mode',node('dt',null,mode),node('dd',null,node('strong',null,folder),list(limits.split(' · '),item=>node('li',null,item))))));
+        return node('section','consent-client'+(c.available===false?' off':''),head,modes);
+      }));
       const rules=list([T('I test del progetto li esegue solo code-graph, con il comando che approvi al passo Pianifica.'),T('L’agente riceve la richiesta da stdin; i log non contengono le variabili d’ambiente.'),T('Nessun push: l’integrazione resta locale e la decidi tu.'),T('Ogni esecuzione ha un tempo massimo e usa l’account del client sul tuo computer: può consumare la sua quota.')],text=>node('li',null,text));
       const close=value=>{ui.consent=value;dialog.close();dialog.remove();resolve(value);};
       const grant=button(T('Do il consenso per questa sessione'),async()=>{try{const result=await post('/api/agents/consent',{consent:true});close(result.consent===true);render();}catch(error){close(false);showError(error);}},'primary');
       const cancel=button(T('Annulla'),()=>close(false));
       dialog.addEventListener('cancel',event=>{event.preventDefault();close(false);});
-      dialog.append(title,node('p','panel-lead',T('Un agente parte solo dopo il tuo consenso. Vale per questa sessione della dashboard; puoi revocarlo in qualsiasi momento.')),node('h3',null,T('Client rilevati')),clients,table,rules,node('div','change-actions',grant,cancel));
+      dialog.append(title,node('p','panel-lead',T('Un agente parte solo dopo il tuo consenso. Vale per questa sessione della dashboard; puoi revocarlo in qualsiasi momento.')),node('h3','consent-section',T('Client rilevati')),table,node('h3','consent-section',T('Regole comuni')),rules,node('div','change-actions',grant,cancel));
       document.body.append(dialog);dialog.showModal();grant.focus();
     });
   }

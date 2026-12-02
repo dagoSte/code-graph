@@ -14,7 +14,8 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
   const PLACEHOLDER=/\[(descrivi la modifica|describe the change)\]/;
   // The column keeps the last KEEP runs of this page; older ones are dropped, never silently replaced mid-run.
   const KEEP=20;
-  let selected=-1,kind='ask',runs=[],timer=0,clients=null,viewing=null,expanded=false;
+  // owned: the field holds what the person wrote (or emptied on purpose), so a refresh must not replace it.
+  let selected=-1,kind='ask',runs=[],timer=0,clients=null,viewing=null,expanded=false,owned=false,chosenLabel='';
 
   function suggestions(){
     const items=[], detail=state.view==='graph'&&state.symbol!==null?state.detail:null, query=safe($('search')?.value);
@@ -61,14 +62,13 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
   function mode(){
     const change=kind==='change';
     $('agent-run').textContent=change?tr('Crea la modifica e prepara il piano'):tr('Esegui con l’agente');
-    document.querySelector('.agent-kind [role=radiogroup]').setAttribute('aria-label',tr('Tipo di richiesta'));
-    for(const node of document.querySelectorAll('.agent-kind [data-kind]'))node.setAttribute('aria-checked',String(node.dataset.kind===kind));
+    for(const node of document.querySelectorAll('input[name=agent-kind]'))node.checked=node.value===kind;
     $('agent-prompt').placeholder=change?tr('Descrivi la modifica: cosa deve cambiare e dove.'):tr('Scrivi una domanda sul progetto, per esempio: come funziona il login? dove si calcolano i prezzi?');
     $('agent-mode').textContent=change?tr('Modifica: l’agente prepara il piano in una copia isolata; cambia i file solo dopo la tua approvazione in «Modifica con un agente».'):tr('Domanda in sola lettura: l’agente legge il codice con code-graph e non modifica niente.');
   }
 
-  function choose(items,index){
-    selected=index;kind=items[index][2];
+  function choose(items,index,manual=false){
+    selected=index;owned=false;kind=items[index][2];chosenLabel=manual?items[index][0]:'';
     $('agent-prompt').value=items[index][1];
     for(const [position,node] of [...$('agent-suggestions').children].entries())node.setAttribute('aria-pressed',String(position===index));
     $('agent-copied').textContent='';$('agent-status').textContent='';mode();
@@ -78,9 +78,11 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
 
   function refresh(){
     const box=$('agent-suggestions');if(!box)return;
-    const items=suggestions(),keep=$('agent-prompt').value&&selected<0;
-    box.replaceChildren(...items.map(([label,,type],index)=>{const node=el('button',label,'agent-suggestion'+(type==='change'?' change':''));node.type='button';node.setAttribute('aria-pressed','false');node.onclick=()=>choose(items,index);return node;}));
-    if(!keep)choose(items,0);
+    const items=suggestions(),keep=owned;
+    box.replaceChildren(...items.map(([label,,type],index)=>{const node=el('button',label,'agent-suggestion'+(type==='change'?' change':''));node.type='button';node.setAttribute('aria-pressed','false');node.onclick=()=>choose(items,index,true);return node;}));
+    // A suggestion the person clicked stays chosen while still on offer (a theme change or a redraw must not swap it).
+    const label=selected>=0&&chosenLabel,again=label?items.findIndex(item=>item[0]===label):-1;
+    if(!keep)choose(items,again>=0?again:0);
     loadClients();
   }
 
@@ -147,7 +149,7 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
       meta.append(el('span','', 'dot'),el('span',`${time} · ${item.client==='codex'?'Codex':'Claude'} · ${label(item.status)}`));
       row.append(meta,el('span',item.question,'agent-row-question'));
       const answer=item.result&&(item.result.text||item.result.summary);
-      if(answer)row.append(el('span',String(answer).slice(0,280),'agent-row-preview'));
+      if(answer)row.append(el('span',String(answer).replace(/```[\s\S]*?(```|$)/g,' ').replace(/[#*`>]+/g,'').replace(/\s+/g,' ').trim().slice(0,280),'agent-row-preview'));
       else if(['starting','running'].includes(item.status)){const last=item.events.slice(-1)[0];row.append(el('span',last?step(last).slice(0,160)||last.kind:tr('L’agente sta partendo…'),'agent-row-preview step'));}
       row.onclick=()=>openRun(item);
       const li=el('li');li.append(row);return li;
@@ -180,8 +182,38 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
     if(!item.events.length)list.append(el('li',tr('in attesa del primo passo…'),'hint'));
     if(stick)list.scrollTop=list.scrollHeight;
     const answer=item.result&&(item.result.text||item.result.summary);
-    $('agent-run-answer').hidden=!answer;$('agent-run-answer').textContent=answer?String(answer):'';
+    const box=$('agent-run-answer'),key=answer?item.run+':'+String(answer).length:'';
+    if(box.dataset.key!==key){box.dataset.key=key;box.hidden=!answer;box.replaceChildren(...(answer?markdown(String(answer)):[]));box.scrollTop=0;}
+    // The steps stay open while the agent works and fold away once the answer is there.
+    const steps=$('agent-run-steps'),phase=item.run+':'+(active?'active':'done');
+    if(steps.dataset.phase!==phase){steps.dataset.phase=phase;steps.open=active||!answer;}
+    $('agent-run-step-count').textContent=item.events.length?`· ${item.events.length}`:'';
     $('agent-run-stop').disabled=!active;$('agent-run-copy').disabled=!answer;
+  }
+  // A small Markdown reader for answers: headings, lists, code blocks, inline code and bold.
+  // It builds nodes with textContent only, so nothing in an answer can become markup.
+  function inline(text){
+    const parts=[];const re=/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g;let at=0,match;
+    while((match=re.exec(text))){if(match.index>at)parts.push(document.createTextNode(text.slice(at,match.index)));const token=match[0];parts.push(token[0]==='`'?el('code',token.slice(1,-1)):el('strong',token.slice(2,-2)));at=match.index+token.length;}
+    if(at<text.length)parts.push(document.createTextNode(text.slice(at)));
+    return parts;
+  }
+  function markdown(text){
+    const out=[],lines=text.replace(/\r\n?/g,'\n').split('\n');let list=null,paragraph=[];
+    const flush=()=>{if(paragraph.length){const p=el('p');p.append(...inline(paragraph.join(' ')));out.push(p);paragraph=[];}};
+    const close=()=>{list=null;};
+    for(let index=0;index<lines.length;index++){
+      const line=lines[index];
+      if(/^\s*```/.test(line)){flush();close();const code=[];while(++index<lines.length&&!/^\s*```/.test(lines[index]))code.push(lines[index]);const pre=el('pre');pre.append(el('code',code.join('\n')));out.push(pre);continue;}
+      const heading=/^(#{1,4})\s+(.*)$/.exec(line);
+      if(heading){flush();close();const h=el(heading[1].length<=2?'h3':'h4');h.append(...inline(heading[2]));out.push(h);continue;}
+      const item=/^\s*(?:[-*+]|(\d+)[.)])\s+(.*)$/.exec(line);
+      if(item){flush();const tag=item[1]?'ol':'ul';if(!list||list.tagName.toLowerCase()!==tag){list=el(tag);out.push(list);}const li=el('li');li.append(...inline(item[2]));list.append(li);continue;}
+      if(!line.trim()){flush();close();continue;}
+      if(list&&/^\s{2,}\S/.test(line)){list.lastChild.append(document.createTextNode(' '+line.trim()));continue;}
+      close();paragraph.push(line.trim());
+    }
+    flush();return out;
   }
 
   async function poll(){
@@ -194,18 +226,36 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
   setInterval(()=>{if(viewing&&$('agent-run-dialog').open&&['starting','running'].includes(viewing.status))renderDialog();},1000);
 
   $('agent-run-close').onclick=()=>$('agent-run-dialog').close();
-  $('agent-run-copy').onclick=async()=>{const text=$('agent-run-answer').textContent;try{await navigator.clipboard.writeText(text);}catch{}};
+  $('agent-run-copy').onclick=async()=>{const answer=viewing&&viewing.result&&(viewing.result.text||viewing.result.summary);const text=answer?String(answer):'';try{await navigator.clipboard.writeText(text);}catch{}};
   $('agent-run-stop').onclick=async()=>{if(!viewing)return;try{const result=await post('/api/ask/cancel',{run:viewing.run});viewing.status=['starting','running'].includes(result.status)?result.status:'running';renderRuns();poll();}catch(error){showError(error);}};
   // The kind is explicit: a free request keeps the kind shown here, whatever suggestion came before.
-  for(const node of document.querySelectorAll('.agent-kind [data-kind]'))node.onclick=()=>{kind=node.dataset.kind;mode();};
-  $('agent-clear').onclick=()=>{selected=-1;kind='ask';$('agent-prompt').value='';for(const node of $('agent-suggestions').children)node.setAttribute('aria-pressed','false');$('agent-copied').textContent='';$('agent-status').textContent='';mode();$('agent-prompt').focus();};
+  for(const node of document.querySelectorAll('input[name=agent-kind]'))node.addEventListener('change',()=>{if(node.checked){kind=node.value;mode();}});
+  // With a function selected the request folds into its title row, so the function detail is in view;
+  // the toggle opens it again, and leaving the function opens it by itself.
+  let folded=false;
+  function fold(value){folded=value;$('agent-dock').classList.toggle('folded',folded);const toggle=$('agent-toggle');toggle.setAttribute('aria-expanded',String(!folded));toggle.textContent=folded?tr('Scrivi una richiesta'):tr('Riduci');}
+  $('agent-toggle').onclick=()=>{fold(!folded);if(!folded)$('agent-prompt').focus({preventScroll:true});};
+  let hadSymbol=$('workspace').classList.contains('has-symbol');
+  new MutationObserver(()=>{const has=$('workspace').classList.contains('has-symbol');if(has!==hadSymbol){hadSymbol=has;fold(has);}}).observe($('workspace'),{attributes:true,attributeFilter:['class']});
+  fold(hadSymbol);
+  $('agent-clear').onclick=()=>{selected=-1;owned=true;kind='ask';$('agent-prompt').value='';for(const node of $('agent-suggestions').children)node.setAttribute('aria-pressed','false');$('agent-copied').textContent='';$('agent-status').textContent='';mode();$('agent-prompt').focus();};
   $('agent-history-toggle').onclick=()=>{expanded=!expanded;renderRuns();};
   $('agent-history-clear').onclick=()=>{runs=runs.filter(item=>['starting','running'].includes(item.status));expanded=false;renderRuns();};
   $('agent-copy').onclick=()=>copy().catch(()=>{$('agent-copied').textContent=tr('Copia non riuscita: seleziona il testo e copialo a mano.');});
   $('agent-run').onclick=()=>run().catch(error=>{$('agent-run').disabled=false;showError(error);});
-  $('agent-prompt').addEventListener('input',()=>{selected=-1;$('agent-copied').textContent='';$('agent-status').textContent='';});
+  $('agent-prompt').addEventListener('input',()=>{selected=-1;owned=true;$('agent-copied').textContent='';$('agent-status').textContent='';});
   let typing=0;
   $('search').addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(refresh,350);});
-  window.addEventListener('cg-preferences',()=>{selected=0;$('agent-prompt').value='';refresh();renderRuns();});
+  // A theme or language change keeps what the person wrote, where the cursor was and the request type.
+  // Only a request that is still an untouched suggestion is rewritten, in the new language.
+  let language=it();
+  window.addEventListener('cg-preferences',()=>{
+    const changed=language!==it();language=it();fold(folded);
+    if(!changed){mode();renderRuns();return;}
+    const box=$('agent-prompt'),start=box.selectionStart,end=box.selectionEnd;
+    if(owned){refresh();mode();if(document.activeElement===box)box.setSelectionRange(start,end);}
+    else{const index=selected;refresh();const nodes=$('agent-suggestions').children;if(index>=0&&index<nodes.length)nodes[index].click();}
+    renderRuns();
+  });
   return {refresh};
 };

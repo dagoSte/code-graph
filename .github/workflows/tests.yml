@@ -39,3 +39,23 @@ jobs:
         run: scripts/cg catalog validate
       - name: Run every collected test
         run: .venv/bin/python -I tools/parallel_tests.py --jobs 2
+
+  browser:
+    # The dashboard journey in a real browser: the function detail stays in view with the agent column,
+    # drafts survive theme and language changes, and nothing calls outside the machine.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - name: Install pinned dependencies and run selftest
+        run: bash scripts/setup.sh
+      - name: Install Playwright (driver only; the runner's Google Chrome is the browser)
+        run: .venv/bin/python -m pip install playwright==1.65.2
+      - name: Dashboard browser journey
+        working-directory: tests
+        run: ../.venv/bin/python workbench_browser.py --browser "$(command -v google-chrome)"

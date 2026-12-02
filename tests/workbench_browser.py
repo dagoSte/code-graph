@@ -182,7 +182,11 @@ def main():
                 check('cambiato' in page.locator('#message').inner_text(), 'stale source produces an explicit reindex message')
                 page.click('#refresh')
                 page.wait_for_selector('#workspace', state='visible', timeout=30000)
+                # The reopened project moves focus to its overview once it is drawn: search after that,
+                # or the results list (shown only while the search box has focus) stays hidden.
+                page.wait_for_selector('#overview:not([hidden]) .stat', timeout=30000)
                 page.fill('#search', 'changed')
+                page.locator('#search').focus()
                 page.locator('#search-results .symbol-result').first.wait_for()
                 check(page.locator('#search-results .symbol-result strong').first.inner_text() == 'changed', 'reindex refreshes symbol data and generation')
                 # Hold genuine responses to reproduce out-of-order navigation deterministically.
@@ -268,8 +272,26 @@ def main():
                 page.get_by_role('button',name='Altre osservazioni',exact=True).click()
                 expect(page.locator('#inspection-content .resource')).to_have_count(120)
                 check('resource_119.json' in page.locator('#inspection-content').inner_text(),'resource pagination reaches the final observation without loss')
+                # A selected function keeps its detail in view on a small laptop: the request folds away,
+                # and opened again it still leaves the detail its room.
+                page.set_viewport_size({'width': 1280, 'height': 720})
+                page.click('[data-tab="code"]');page.wait_for_timeout(300)
+                check(page.locator('#agent-dock.folded').count() == 1 and page.locator('#inspector').bounding_box()['height'] >= 260, 'selected function folds the agent request and keeps its detail')
+                check(page.locator('#inspection-content').bounding_box()['y'] < 720 - 80, 'function source starts inside a 1280x720 window')
+                page.click('#agent-toggle');page.wait_for_timeout(200)
+                check(page.locator('#agent-prompt').is_visible() and page.locator('#inspector').bounding_box()['height'] >= 250, 'opened request still leaves the function detail visible')
+                # A draft survives theme and language changes, with its request type.
+                page.fill('#agent-prompt', 'La mia bozza: dove si calcola il totale?')
+                page.check('input[name=agent-kind][value=change]')
+                page.select_option('#theme', 'dark');page.wait_for_timeout(300)
+                page.select_option('#language', 'en');page.wait_for_timeout(300)
+                check(page.input_value('#agent-prompt') == 'La mia bozza: dove si calcola il totale?' and page.is_checked('input[name=agent-kind][value=change]'), 'theme and language changes keep the draft and its request type')
+                page.focus('input[name=agent-kind][value=change]');page.keyboard.press('ArrowLeft')
+                check(page.is_checked('input[name=agent-kind][value=ask]'), 'arrow keys move the request type')
+                page.select_option('#language', 'it');page.select_option('#theme', 'light');page.wait_for_timeout(300)
                 page.set_viewport_size({'width': 390, 'height': 844})
                 check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'guided UI has no horizontal overflow on mobile')
+                check(page.locator('#inspector').bounding_box()['y'] < page.locator('#graph-panel').bounding_box()['y'], 'on a phone the function detail comes before the graph')
                 page.select_option('#language','en');page.select_option('#theme','dark')
                 page.reload()
                 expect(page.locator('#workspace')).to_be_visible(timeout=15000)
