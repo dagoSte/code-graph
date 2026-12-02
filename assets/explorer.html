@@ -119,7 +119,9 @@
     .metric strong,[data-theme=dark] .metric strong{color:var(--ink);font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
     .location{color:var(--graphite);font-family:'IBM Plex Mono',ui-monospace,monospace}
     .eyebrow,h3,label,.list-header,.legend,.stage-foot,.note,#project,.snapshot{color:var(--graphite)}
-  </style>
+      /* The counter and the hint stay legible over nodes and edges. */
+    .stage-foot span{background:var(--paper);padding:2px 6px;border-radius:2px}
+</style>
 </head>
 <body>
   <header>
@@ -288,7 +290,8 @@
       frame();
       $('empty').hidden = state.visible.length > 0;
       const suffix = candidates.length > VIEW_LIMIT ? (data.language==='en'?` · view limited to ${VIEW_LIMIT}: search or select a symbol`:` · vista limitata a ${VIEW_LIMIT}: cerca o seleziona un simbolo`) : '';
-      $('view-count').textContent = `${state.visible.length} / ${candidates.length} ${data.language==='en'?'nodes':'nodi'} · ${state.edges.length} ${cgTr('collegamenti')}${suffix}`;
+      state.count = `${state.visible.length} / ${candidates.length} ${data.language==='en'?'nodes':'nodi'} · ${state.edges.length} ${cgTr('collegamenti')}${suffix}`;
+      note();
     }
 
     function drawGraph() {
@@ -354,14 +357,29 @@
     // Opening view: the whole graph when it reads at that size; otherwise the selected symbol, centred at a
     // readable zoom (node names at about 11 px). "Fit" still shows everything.
     function frame() {
-      fit();
-      const point = state.selected !== null && state.positions.get(state.selected);
-      if (!point || state.scale >= .8) return;
       const box = $('graph').getBoundingClientRect();
+      if (box.width < 120 || box.height < 120) return;  // not laid out yet: the resize observer frames it later
+      fit();
+      state.hub = false;
+      note();
+      if (state.scale >= .8) return;
+      let point = state.selected !== null && state.positions.get(state.selected);
+      if (!point) {
+        // No symbol chosen and too many nodes to read: start on the most connected one; "Fit" shows them all.
+        const degree = new Map();
+        for (const edge of state.edges) for (const id of [edge.source, edge.target]) degree.set(id, (degree.get(id) || 0) + 1);
+        const hub = [...degree.entries()].filter(([id]) => state.positions.has(id)).sort((a, b) => b[1] - a[1])[0];
+        if (!hub || state.scale >= .45) return;
+        point = state.positions.get(hub[0]); state.hub = true; note();
+      }
       state.scale = .95;
       state.x = box.width / 2 - point.x * state.scale;
       state.y = box.height / 2 + 14 - point.y * state.scale;
       transform();
+    }
+    function note() {
+      if (state.count === undefined) return;
+      $('view-count').textContent = state.count + (state.hub ? (data.language==='en' ? ' · zoomed on the most connected node: Fit shows all' : ' · ingrandita sul nodo più collegato: Adatta mostra tutto') : '');
     }
     function zoom(factor, x, y) {
       const previous = state.scale;
@@ -449,7 +467,7 @@
       const rect = $('graph').getBoundingClientRect();
       zoom(id === 'zoom-in' ? 1.25 : .8, rect.width / 2, rect.height / 2);
     });
-    $('fit').addEventListener('click', fit);
+    $('fit').addEventListener('click', () => { fit(); state.hub = false; note(); });
     $('overview').addEventListener('click', () => { state.selected = null; render(); });
     $('depth').addEventListener('change', () => { state.depth = Number($('depth').value); render(); });
     for (const id of ['search', 'kind', 'module', 'confidence']) $(id).addEventListener(id === 'search' ? 'input' : 'change', () => {

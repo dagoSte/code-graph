@@ -237,7 +237,7 @@ A local web app on `127.0.0.1` with a random port and a session token; browsing 
 <details>
 <summary><strong>More views: project guide, architecture and resources, efficiency</strong></summary>
 
-**Project guide.** Where to start in this project, the six steps an agent follows, and a ready-to-paste task for a change, an impact question, an error, an explanation or a final check.
+**Project guide.** Where to start in this project, the six steps an agent follows, and your first task: **Ask the agent** (read only) or **Make the change with the agent** runs it from the dashboard; the task can also be copied or downloaded for another chat.
 
 ![Project guide: the six steps the agent follows and where to start in this project](docs/images/project-guide.png)
 
@@ -245,9 +245,9 @@ A local web app on `127.0.0.1` with a random port and a session token; browsing 
 
 ![Architecture and resources: SQLite declarations, reads and writes, and other resource observations](docs/images/architecture.png)
 
-**Features → Understand and change.** Start from a declared feature card or a candidate entry point; follow its flow, contracts and recognised tests; build a context packet for the agent, then compare signatures, code and callsites after the change.
+**Features.** Start from a declared feature card or a candidate entry point; follow its flow, contracts and recognised tests; ask the agent or make the change from **Prepare the change** (a context packet is still available for another chat), then compare signatures, code and callsites after the change.
 
-**Efficiency.** Measures each dashboard read: payload, latency, and the source tab against reading every section. Tokens are estimated as Unicode characters / 4, and negative savings stay visible.
+**Read efficiency** (under Architecture and resources, *Advanced*). Measures each dashboard read: payload, latency, and the source tab against reading every section. Tokens are estimated as Unicode characters / 4, and negative savings stay visible.
 
 If a source you looked at, a configuration or the index changes, the dashboard asks you to refresh before mixing old coordinates with new code.
 

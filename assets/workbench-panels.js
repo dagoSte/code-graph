@@ -19,7 +19,7 @@ window.createCgPanels = ({state,el,tr,api,projectUrl,sourceBlock,showError,hideV
   function stats(box,items){const cards=el('div',undefined,'stats');for(const [value,title,unit] of items){const card=el('div',undefined,'stat');card.append(el('strong',number(value)),el('span',tr(title)),el('div',unit||'', 'metric-unit'));cards.append(card);}box.append(cards);}
   function download(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const link=el('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   function efficiency(){
-    const box=$('efficiency');box.replaceChildren(el('span','CODE-GRAPH / '+tr('Efficienza'),'eyebrow'),el('h1',tr('Efficienza')));
+    const box=$('efficiency');const back=el('button',tr('Torna ad Architettura e risorse'),'agent-link');back.type='button';back.onclick=()=>panels.open('architecture');box.replaceChildren(el('span','CODE-GRAPH / '+tr('Architettura e risorse')+' / '+tr('Efficienza'),'eyebrow'),el('h1',tr('Efficienza delle letture')),back);
     box.append(el('p',tr('Le misure riguardano i payload dati, non l’intera conversazione. Token stimati da caratteri Unicode/4; tokenizer non configurato. La proiezione usa la mediana dei campioni osservati e non garantisce un risparmio futuro.'),'panel-lead'));
     const samples=state.samples,requests=state.requests||[],saved=samples.reduce((sum,sample)=>sum+(sample.baseline_chars-sample.actual_chars)/4,0);
     stats(box,[[requests.reduce((sum,r)=>sum+r.bytes,0)/1024,'Dati delle letture','KiB / UTF-8'],[saved,'Token stimati risparmiati','Unicode chars / 4'],[Object.keys(state.snippets).length,'Estratti unici',String(samples.length)+' '+tr('Campioni confrontabili')],[requests.length?requests.reduce((sum,r)=>sum+r.ms,0)/requests.length:0,'Latenza media','ms']]);
@@ -91,7 +91,11 @@ window.createCgPanels = ({state,el,tr,api,projectUrl,sourceBlock,showError,hideV
     const details=el('details'),summary=el('summary',tr('Dichiarazioni'));details.append(summary);for(const item of data.declarations){const card=el('div',undefined,'resource');card.append(el('strong',`${item.kind||item.id||'?'} · ${item.status}`),el('pre',JSON.stringify(item,null,2)));details.append(card);}box.append(details);
     for(const issue of data.issues)box.append(el('p',issue.message||issue.status,'warning'));
     if(data.truncated)box.append(el('p',tr('Risultato parziale: usa un perimetro più piccolo.'),'warning'));
+    advanced(box);
   }
+  // Payload measurements are for whoever tunes code-graph itself: they live here, not in the main navigation.
+  function advanced(box){const section=el('section',undefined,'advanced-section');const open=el('button',undefined,'with-icon');open.id='efficiency-button';open.type='button';open.append(window.cgIcon('chart'),document.createTextNode(tr('Efficienza delle letture')));open.onclick=()=>panels.open('efficiency');section.append(el('h2',tr('Avanzate')),el('p',tr('Misure dei dati letti da code-graph rispetto alla lettura dei file interi. Servono a valutare lo strumento, non il progetto.'),'hint'),open);box.append(section);}
   function open(view){state.navigation++;state.inspection++;state.selection++;state.graphSequence++;state.view=view;hideViews();$(view).hidden=false;$('inspector').hidden=true;$('workspace').classList.remove('has-symbol');if(view==='efficiency')efficiency();else architecture().catch(showError);}
-  return {open,efficiency,architecture};
+  const panels={open,efficiency,architecture};
+  return panels;
 };

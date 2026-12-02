@@ -5,6 +5,9 @@ from pathlib import Path
 import re
 
 
+SUPPORT=re.compile(r'(^|/)(benchmarks?|bench|examples?|samples?|demos?|docs?|tools?)/')
+
+
 def discover(project,test_role,limit=24,allow_fallback=True,query=''):
     found={}
     def add(sid,priority,reason,file,line=None):
@@ -12,6 +15,8 @@ def discover(project,test_role,limit=24,allow_fallback=True,query=''):
         if test_role(node)!='production':return
         hint=bool(re.search(r'(^|/)(compiled[^/]*|dist|build)/|\.min\.',node['file']))
         if hint:priority+=50
+        # Benchmarks, examples, docs and tooling are real entry points, but not where a reader of the product starts.
+        if SUPPORT.search(node['file']):priority+=30
         item=found.setdefault(sid,dict(node=node,priority=priority,evidence=[],generated_path_hint=hint))
         item['priority']=min(priority,item['priority'])
         proof=dict(kind=reason,file=file,line=line)

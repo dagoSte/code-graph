@@ -32,7 +32,7 @@ window.createCgFlows = ({state,el,tr,api,projectUrl,showError,hideViews,selectSy
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('aria-hidden','true');board.append(svg,cards);box.append(board);
     for(const node of data.nodes){
       byId.set(node.id,node);const card=el('article',undefined,'flow-card');card.dataset.flow=node.id;
-      const heading=button('',()=>openFeature(node.id),'flow-title');heading.append(el('strong',node.title),el('span','↗'));card.append(heading);
+      const heading=button('',()=>openFeature(node.id),'flow-title');heading.append(el('strong',node.title),window.cgIcon('external'));card.append(heading);
       card.append(el('small',tr('Dichiarata')+' · '+label(node.stage)+' · '+label(node.source_status),'hint'));
       if(node.summary)card.append(el('p',node.summary));
       const files=el('div',undefined,'flow-files');for(const file of node.files.slice(0,3))files.append(el('code',file));if(node.files.length>3)files.append(el('small','+ '+(node.files.length-3)));card.append(files);

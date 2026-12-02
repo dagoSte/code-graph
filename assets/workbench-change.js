@@ -142,8 +142,9 @@ window.createCgChange=function({state,el,tr,api,hideViews,showError,selectSymbol
     const ol=node('ol','change-stepper');ol.setAttribute('aria-label',T('Passi della modifica'));
     STEPS.forEach(([key,label],i)=>{
       const status=done||i<index?'done':i===index?(change&&ACTIVE.has(change.state)?'active':'current'):'todo';
-      const gate=key==='plan'||key==='review'?' ✅':'';
-      const b=node('button','change-step '+status,node('b',null,String(i+1).padStart(2,'0')),node('span',null,(label.startsWith('change.')?K(label):T(label))+gate));b.type='button';
+      // Plan and review wait for your approval: a check icon marks them, with the reason for screen readers.
+      const gate=key==='plan'||key==='review'?node('span','change-gate',window.cgIcon('check'),node('span','visually-hidden',' · '+T('richiede la tua approvazione'))):null;
+      const b=node('button','change-step '+status,node('b',null,String(i+1).padStart(2,'0')),node('span',null,label.startsWith('change.')?K(label):T(label)),gate);b.type='button';
       b.setAttribute('aria-current',i===index?'step':'false');b.disabled=status==='todo'||key==='analyze';b.onclick=()=>{ui.view=key;render();};
       if((ui.view||now)===key)b.classList.add('shown');ol.append(node('li',null,b));
     });
@@ -256,7 +257,7 @@ window.createCgChange=function({state,el,tr,api,hideViews,showError,selectSymbol
     out.push(field(T('Fuori perimetro (uno per riga)'),scope,'change-scope'));
     const lines=text=>text.split('\n').map(s=>s.trim()).filter(Boolean);
     out.push(node('div','change-actions',
-      button('✅ '+T('Approva il piano'),()=>act('approve',{test_argv:none.checked?[]:lines(argv.value),no_tests_reason:none.checked?reason.value:undefined,touch:[...perimeter.querySelectorAll('input[type=checkbox]:checked')].map(box=>box.value),out_of_scope:lines(scope.value)})(),'primary'),
+      button(node('span','with-icon',window.cgIcon('check'),T('Approva il piano')),()=>act('approve',{test_argv:none.checked?[]:lines(argv.value),no_tests_reason:none.checked?reason.value:undefined,touch:[...perimeter.querySelectorAll('input[type=checkbox]:checked')].map(box=>box.value),out_of_scope:lines(scope.value)})(),'primary'),
       button(T('Rifai il piano'),act('plan'))));
     return out;
   }
@@ -313,7 +314,7 @@ window.createCgChange=function({state,el,tr,api,hideViews,showError,selectSymbol
       const force=draft(textarea(2),'force');
       out.push(node('h3',null,T('Integra')),field(T('Come integrare'),mode,'change-mode'));
       if(blocked)out.push(field(T('Motivo per integrare nonostante il verdetto o i blocchi'),force,'change-force'),node('p','hint',T('Il motivo resta nello storico. Non salta i controlli Git: checkout pulito, stesso branch e commit di base restano obbligatori.')));
-      out.push(node('div','change-actions',button('✅ '+T('Integra'),()=>act('integrate',{mode:mode.value,...(blocked?{force_reason:force.value}:{})})(),'primary')));
+      out.push(node('div','change-actions',button(node('span','with-icon',window.cgIcon('check'),T('Integra')),()=>act('integrate',{mode:mode.value,...(blocked?{force_reason:force.value}:{})})(),'primary')));
     }
     if(change.state==='integrated')out.push(node('p','change-ok',T('Modifica integrata. Nessun push: pubblicarla resta una tua scelta.')));
     return out;
@@ -344,19 +345,20 @@ window.createCgChange=function({state,el,tr,api,hideViews,showError,selectSymbol
     const feed=node('ol','change-events');feed.id='change-events';feed.setAttribute('aria-live','polite');col.append(feed);fillEvents(feed);
     return col;
   }
+  // Protocol bookkeeping (turn.started, thread.started…) says nothing to a reader: it stays in the log only.
+  function visible(events){return events.filter(event=>(event.kind==='agent'&&event.data&&event.data.kind?event.data.kind:event.kind)!=='other');}
   function eventLine(event){
-    const inner=event.kind==='agent'&&event.data&&event.data.kind?event.data:event;
-    const label=event.kind==='agent'?(inner.kind||'agent'):event.kind;
-    const text=inner.text||(inner.data&&(inner.data.name||inner.data.command||inner.data.path))||'';
-    return node('li','change-event '+label,node('time',null,clock(event.t)),node('span','tag',label),' ',clip(text));
+    const line=window.cgEventText?window.cgEventText(event,T):{kind:event.kind,label:event.kind,text:event.text||''};
+    if(event.kind==='state'&&event.data&&event.data.state)line.text=T(STATE_LABEL[event.data.state]||event.data.state)+(event.text&&event.text!==event.data.state?' · '+clip(event.text,200):'');
+    return node('li','change-event '+line.kind,node('time',null,clock(event.t)),node('span','change-event-kind',line.label),node('span','change-event-text',line.text));
   }
-  function fillEvents(feed){feed.replaceChildren(...ui.events.slice(-200).map(eventLine));if(!ui.events.length)feed.append(node('li','empty',ui.change?T('Nessun evento ancora.'):T('Gli eventi compaiono quando parte un passo.')));feed.scrollTop=feed.scrollHeight;}
+  function fillEvents(feed){feed.replaceChildren(...visible(ui.events).slice(-200).map(eventLine));if(!ui.events.length)feed.append(node('li','empty',ui.change?T('Nessun evento ancora.'):T('Gli eventi compaiono quando parte un passo.')));feed.scrollTop=feed.scrollHeight;}
   function renderEvents(){const feed=$('change-events');if(feed)fillEvents(feed);}
   function askBlock(run){
     const box=node('details','change-ask');box.open=run===ui.asks[0];
     box.append(node('summary',null,(run.client==='codex'?'Codex':'Claude')+' · '+(run.status==='done'?T('completata'):['running','starting'].includes(run.status)?T('in corso'):run.status)+' · '+clip(run.question,80)));
     if(run.result&&(run.result.text||run.result.summary))box.append(node('pre','source',clip(run.result.text||run.result.summary,8000)));
-    box.append(node('ol','change-events',...run.events.slice(-60).map(eventLine)));
+    box.append(node('ol','change-events',...visible(run.events).slice(-60).map(eventLine)));
     return box;
   }
   async function pollAsks(){

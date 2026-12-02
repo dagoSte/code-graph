@@ -105,9 +105,12 @@ def catalog(project, query=''):
                           source_status='resolved' if refs and count == len(refs) else 'partial' if count else 'not_resolved'))
     items=[item for item in items if all(token in (item['title']+' '+item['summary']).casefold() for token in tokens)]
     candidates,candidate_total=ENTRY['discover'](project,EVIDENCE['test_role'],allow_fallback=not declared,query=query)
+    # Several candidates called main (or run, cli…) look identical: their file tells them apart.
+    names={}
+    for candidate in candidates:names[candidate['node']['name']]=names.get(candidate['node']['name'],0)+1
     for candidate in candidates:
         node=candidate['node']
-        items.append(dict(id='symbol:' + str(node['id']),title=node['name'],summary='',stage='active',
+        items.append(dict(id='symbol:' + str(node['id']),title=node['name']+(' · '+node['file'] if names[node['name']]>1 and node['name']!=node['file'] else ''),summary='',stage='active',
                           provenance='code_candidate',resolved=1,references=1,source_status='indexed',location=identity(node),
                           entrypoint_evidence=candidate['evidence'],generated_path_hint=candidate['generated_path_hint']))
     tokens = query.casefold().split()

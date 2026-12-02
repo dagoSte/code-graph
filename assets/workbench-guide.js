@@ -1,5 +1,5 @@
 'use strict';
-window.createCgGuide=({state,el,tr,api,projectUrl,hideViews,showError,openFeatures,chooseArea})=>{
+window.createCgGuide=({state,el,tr,api,projectUrl,hideViews,showError,openFeatures,chooseArea,agent})=>{
   let epoch=0,intent='',projectPath='';
   const $=id=>document.getElementById(id);
   const steps=[
@@ -29,7 +29,7 @@ window.createCgGuide=({state,el,tr,api,projectUrl,hideViews,showError,openFeatur
     state.navigation++;const navigation=state.navigation;state.inspection++;state.selection++;state.graphSequence++;state.view='guide';hideViews();$('guide').hidden=false;$('inspector').hidden=true;$('workspace').classList.remove('has-symbol');
     const box=$('guide');box.replaceChildren(el('span','CODE-GRAPH / '+tr('Guida al progetto'),'eyebrow'),el('h1',project.name),
       el('p',tr('Dalla tua richiesta a una modifica verificata.'),'panel-lead'),
-      el('p',tr('La guida prepara l’incarico. Copia o scarica il testo e usalo nella chat con l’agente: da lì può consultare il grafo e lavorare sulla richiesta.'),'panel-lead'));
+      el('p',tr('Descrivi il risultato che vuoi: l’agente lo esegue da qui con Codex o Claude. Se preferisci un’altra chat, copia o scarica l’incarico.'),'panel-lead'));
     box.append(el('h2',tr('Cosa farà l’agente')));
     const process=el('ol',undefined,'guide-process');for(const [title,description]of steps){const item=el('li');item.append(el('strong',tr(title)),el('p',tr(description)));process.append(item);}box.append(process);
     const scope=el('p',tr('Il grafo aiuta a orientarsi. La lettura del codice e i test confermano il comportamento; gli studi non dimostrano un risparmio generale di token o tempo.'),'hint');box.append(scope);
@@ -58,8 +58,14 @@ window.createCgGuide=({state,el,tr,api,projectUrl,hideViews,showError,openFeatur
         ['Comprensione','Spiegami il flusso di questa funzionalità e i passaggi non risolti.'],
         ['Controllo finale','Confronta prima e dopo questa modifica e indicami le verifiche necessarie.']
       ])quick.append(button(label,()=>{intent=tr(text);input.value=intent;output.replaceChildren();input.focus();}));
-      const generate=button('Prepara incarico per l’agente',()=>{if(!active())return;intent=input.value;if(!intent.trim()){output.replaceChildren(el('p',tr('Scrivi prima il risultato che vuoi ottenere.'),'warning'));return;}const text=handoff(project,catalog);output.replaceChildren(el('p',tr('Incarico pronto da usare nella chat con l’agente.'),'tag'),button('Scarica guida per agente',()=>download(text)),el('pre',text,'source'));},'primary');
-      form.append(el('p',tr('Trova dove intervenire → prepara il contesto → confronta il risultato.'),'hint'),quick,label,input,generate,output);
+      // Run here through the agent column (consent, history, run window); copy and download stay for another chat.
+      const need=()=>{if(!active())return null;intent=input.value;if(!intent.trim()){output.replaceChildren(el('p',tr('Scrivi prima il risultato che vuoi ottenere.'),'warning'));input.focus();return null;}output.replaceChildren();return intent.trim();};
+      const ask=button('Chiedi all’agente',()=>{const text=need();if(text)agent().send({text:tr('Usa code-graph per rispondere su questo progetto:')+' '+text+' '+tr('Non modificare niente.'),kind:'ask'});},'primary');
+      const make=button('Fai la modifica con l’agente',()=>{const text=need();if(text)agent().send({text,kind:'change'});});
+      const copy=button('Copia incarico',async()=>{const text=need();if(!text)return;const full=handoff(project,catalog);try{await navigator.clipboard.writeText(full);output.replaceChildren(el('p',tr('Incarico copiato: incollalo nella chat con l’agente.'),'tag'));}catch{output.replaceChildren(el('pre',full,'source'));}},'agent-link');
+      const save=button('Scarica incarico',()=>{if(need())download(handoff(project,catalog));},'agent-link');
+      const actions=el('div',undefined,'guide-actions');actions.append(ask,make,copy,save);
+      form.append(el('p',tr('Trova dove intervenire → prepara il contesto → confronta il risultato.'),'hint'),quick,label,input,actions,el('p',tr('«Chiedi all’agente» legge e risponde senza toccare i file. «Fai la modifica» prepara un piano in una copia isolata: i file cambiano solo dopo la tua approvazione.'),'hint'),output);
     }catch(error){if(active())showError(error);}
   }
   return {open};

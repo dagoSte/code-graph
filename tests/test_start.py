@@ -98,7 +98,9 @@ class Help(unittest.TestCase):
         self.assertLess(epilog.index('explore:'), epilog.index('advanced:'))
         import re
         error = subprocess.run([str(CG), '--root', '.', 'nope'], capture_output=True, text=True, timeout=60).stderr
-        commands = set(re.findall(r"'([a-z]+)'", error[error.index('choose from'):]))
+        # Python 3.12.x quotes the choices in some patch releases and not in others: accept both.
+        listed = error[error.index('choose from') + len('choose from'):].split(')')[0]
+        commands = {item.strip().strip("'\"") for item in listed.split(',') if item.strip().strip("'\"").isalpha()}
         self.assertGreater(len(commands), 20)
         named = re.findall(r'\b([a-z]+)\b', epilog)
         for command in sorted(commands):

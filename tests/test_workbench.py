@@ -104,8 +104,12 @@ class WorkbenchTests(unittest.TestCase):
                 self.assertEqual(refused.recv(100), b'')
         for sock in stalled:
             sock.close()
+        # The handlers notice the closed sockets a moment later: until then a new connection may still be refused.
         deadline = time.monotonic() + 5
-        while self.request('/api/agents')[0] != 200:
+        while True:
+            with contextlib.suppress(OSError):
+                if self.request('/api/agents')[0] == 200:
+                    break
             self.assertLess(time.monotonic(), deadline)
             time.sleep(.1)
 

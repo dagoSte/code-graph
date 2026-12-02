@@ -33,7 +33,7 @@ review them like other project documentation. Then run `cg --root /path/to/proje
 the dashboard. No new schema, database or model service is required.
 
 Open **Functional map**, search for *Payment*, then click **Files, impact and tests**. This opens the
-existing feature view and its **Understand**, **Prepare for AI** and **Review change** tabs. A planned
+existing feature view and its **Understand**, **Prepare the change** and **Review change** tabs. A planned
 flow or a missing reference remains visible as a declaration, without claiming it is implemented.
 
 ## Use the same map from an agent

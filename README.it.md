@@ -237,7 +237,7 @@ Un’applicazione web locale su `127.0.0.1` con porta casuale e token di session
 <details>
 <summary><strong>Altre viste: guida al progetto, architettura e risorse, efficienza</strong></summary>
 
-**Guida al progetto.** Da dove iniziare in questo progetto, i sei passi che segue un agente e un incarico pronto da incollare per una modifica, una domanda d’impatto, un errore, una spiegazione o un controllo finale.
+**Guida al progetto.** Da dove iniziare in questo progetto, i sei passi che segue un agente e il tuo primo incarico: **Chiedi all’agente** (sola lettura) o **Fai la modifica con l’agente** lo esegue dalla dashboard; l’incarico si può anche copiare o scaricare per un’altra chat.
 
 ![Guida al progetto: i sei passi che segue l’agente e da dove iniziare in questo progetto](docs/images/project-guide.png)
 
@@ -245,9 +245,9 @@ Un’applicazione web locale su `127.0.0.1` con porta casuale e token di session
 
 ![Architettura e risorse: dichiarazioni SQLite, letture e scritture e altre osservazioni sulle risorse](docs/images/architecture.png)
 
-**Funzionalità → Capisci e modifica.** Parti da una scheda di funzionalità dichiarata o da un punto d’ingresso candidato; segui flusso, contratti e test riconosciuti; costruisci un pacchetto di contesto per l’agente, poi confronta firme, codice e punti di chiamata dopo la modifica.
+**Funzionalità.** Parti da una scheda di funzionalità dichiarata o da un punto d’ingresso candidato; segui flusso, contratti e test riconosciuti; da **Prepara la modifica** chiedi all’agente o fai la modifica (il pacchetto di contesto resta disponibile per un’altra chat), poi confronta firme, codice e punti di chiamata dopo la modifica.
 
-**Efficienza.** Misura ogni lettura della dashboard: dimensione, latenza e scheda sorgente rispetto alla lettura di tutte le sezioni. I token sono stimati come caratteri Unicode / 4 e i risparmi negativi restano visibili.
+**Efficienza delle letture** (in Architettura e risorse, *Avanzate*). Misura ogni lettura della dashboard: dimensione, latenza e scheda sorgente rispetto alla lettura di tutte le sezioni. I token sono stimati come caratteri Unicode / 4 e i risparmi negativi restano visibili.
 
 Se un sorgente consultato, una configurazione o l’indice cambiano, la dashboard chiede di aggiornare l’analisi prima di mescolare coordinate vecchie e codice nuovo.
 

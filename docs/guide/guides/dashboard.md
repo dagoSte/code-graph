@@ -32,13 +32,13 @@ never start a model. Choose a project folder inside `--workspace` (default: your
   project-declared names such as Payment, with witnessed links to code. See [Two maps](two-maps.md).
 - **User guide** in the header opens a visual panel with shortcuts for choosing a project, searching, browsing maps, reviewing a change and setting up MCP. The full manual is available from the panel.
 
-- **Project guide.** Where to start in this project and ready-to-paste tasks for a change, an impact
-  question, an error, an explanation or a final check.
+- **Project guide.** Where to start in this project and your first task, run from the dashboard with
+  **Ask the agent** or **Make the change with the agent**, or copied for another chat.
 - **Architecture and resources.** File reads and writes, database connections and process starts found in
   the source, kept apart from calls. SQLite SQL has its own section; SQL is never executed.
-- **Features: understand and change.** Declared feature cards and candidate entry points, their flow and
-  tests, a context packet for the agent, and a before/after comparison after the change.
-- **Efficiency.** What each read cost: payload, latency and the source tab against reading every section.
+- **Features.** Declared feature cards and candidate entry points, their flow and tests, the agent asked
+  or the change made from **Prepare the change**, and a before/after comparison after the change.
+- **Read efficiency** (Architecture and resources, *Advanced*). What each read cost: payload, latency and the source tab against reading every section.
   Tokens are estimated as characters / 4, and negative savings stay visible.
 - **Change with an agent.** The guided change flow; see [Change with an agent](change-flow.md).
 

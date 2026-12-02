@@ -50,11 +50,11 @@
     for(const [title,text,label,action] of [
       [tr('Cosa si rompe se lo cambio?'),tr('Cerca una funzione per nome, poi apri la scheda Impatto e test: chiamanti fino a tre livelli e test che la raggiungono.'),tr('Cerca una funzione'),()=>focusSearch('symbols',tr('Nome della funzione o della classe…'))],
       [tr('Dov’è il codice di una richiesta?'),tr('Scrivi parole che possono comparire nel codice: la ricerca Testo + grafo aggiunge le funzioni collegate che non le contengono.'),tr('Cerca nel codice'),()=>focusSearch('hybrid',tr('Parole della richiesta, ad esempio: cancel order'))],
-      [tr('La modifica ha toccato altro?'),tr('Prima prepara il contesto di una funzionalità, poi dopo la modifica aggiorna l’analisi e usa Rivedi modifica.'),tr('Capisci e modifica'),()=>featureUI.open()]]) {
+      [tr('La modifica ha toccato altro?'),tr('Prima prepara il contesto di una funzionalità, poi dopo la modifica aggiorna l’analisi e usa Rivedi modifica.'),tr('Apri le funzionalità'),()=>featureUI.open()]]) {
       const card=el('div',undefined,'area-card');const go=el('button',label,'more');go.onclick=action;card.append(el('h3',title),el('p',text),go);recipes.append(card);
     }
     box.append(recipes);
-    const guideStart=el('button',tr('Prepara un incarico per l’agente'),'primary');guideStart.onclick=()=>guideUI.open();box.append(guideStart);
+    const guideStart=el('button',tr('Scrivi una richiesta all’agente'),'primary');guideStart.onclick=()=>agentUI.send({run:false});box.append(guideStart);
     const metrics=el('div',undefined,'stats');
     for(const [number,label] of [[p.files,tr("file indicizzati")],[p.symbols,tr("definizioni")],[p.resolved_calls,tr("chiamate risolte")],[p.callbacks,tr("riferimenti registrati")]]) { const card=el('div',undefined,'stat'); card.append(el('strong',String(number)),el('span',label)); metrics.append(card); }
     box.append(metrics,el('p',p.languages.map(l=>tr(`${l.language}: ${l.files} file`)).join(' · '),'hint'));
@@ -207,7 +207,12 @@
     if(tab==='agent'){
       const controls=el('div',undefined,'agent-controls'),label=el('label',tr('Budget in caratteri')),budget=el('input');budget.type='number';budget.min='128';budget.max='100000';budget.value='4000';label.htmlFor='context-budget';budget.id='context-budget';
       const profile=el('select');profile.id='context-profile';for(const [value,name] of [['understand','Comprensione'],['change','Modifica'],['debug','Debug'],['review','Review']]){const option=el('option',tr(name));option.value=value;profile.append(option);}profile.value='change';const profileLabel=el('label',tr('Profilo'));profileLabel.htmlFor=profile.id;
-      const button=el('button',tr('Genera contesto'));const output=el('pre',undefined,'source');let request=0;budget.oninput=profile.onchange=()=>{request++;output.textContent='';};button.onclick=async()=>{const epoch=++request,maximum=budget.value,kind=profile.value;try{const result=await api(projectUrl('/api/context',{id,max_chars:maximum,profile:kind}));if(current()&&epoch===request&&maximum===budget.value&&kind===profile.value)output.textContent=result.data.text;}catch(error){if(current()&&epoch===request)showError(error);}};controls.append(label,budget,profileLabel,profile,button,output);box.append(controls);return;
+      const button=el('button',tr('Genera contesto'));const output=el('pre',undefined,'source');output.hidden=true;let request=0;budget.oninput=profile.onchange=()=>{request++;output.textContent='';output.hidden=true;};button.onclick=async()=>{const epoch=++request,maximum=budget.value,kind=profile.value;try{const result=await api(projectUrl('/api/context',{id,max_chars:maximum,profile:kind}));if(current()&&epoch===request&&maximum===budget.value&&kind===profile.value){output.textContent=result.data.text;output.hidden=false;}}catch(error){if(current()&&epoch===request)showError(error);}};
+      // The agent builds the same context itself with code-graph: the request names the function and the goal.
+      const where=`${d.name} (${d.file}:${d.line})`,goals={understand:tr('Spiegami cosa fa {s}, chi la chiama e cosa chiama, con riferimenti a file e riga.'),change:tr('Preparami una modifica a {s}: dove intervenire, cosa può rompersi e quali test lanciare. Non modificare niente.'),debug:tr('Aiutami a capire perché {s} potrebbe non funzionare: percorsi, ingressi e casi limite, con riferimenti a file e riga.'),review:tr('Rivedi {s} rispetto a HEAD: firme cambiate, chiamanti toccati e test da lanciare.')};
+      const ask=el('button',tr('Chiedi all’agente con questo contesto'),'primary');ask.type='button';ask.onclick=()=>agentUI.send({text:tr('Usa code-graph.')+' '+goals[profile.value].replace('{s}',where),kind:'ask'});
+      const actions=el('div',undefined,'toolbar');actions.append(ask,button);
+      controls.append(label,budget,profileLabel,profile,actions,el('p',tr('L’agente costruisce lo stesso contesto con code-graph. «Genera contesto» lo mostra qui, da copiare in un’altra chat.'),'hint'),output);box.append(controls);return;
     }
     if(tab==='code') { box.append(sourceBlock(d.source)); for(const ref of d.references||[])box.append(el('p',tr(`${ref.kind==='callback'?'Registrata come callback':'Entrypoint registrato'} · ${ref.file}:${ref.line}`),'tag'),sourceBlock(ref.source));if(d.references_truncated)box.append(el('p',tr('Riferimenti limitati a 100: altri riferimenti sono omessi.'),'warning')); return; }
     try {
@@ -294,15 +299,15 @@
       if(sequence!==state.folderSequence)return;
       state.folder=result.path; $('folder-path').textContent=result.path;
       $('parent-folder').hidden=!result.parent; $('parent-folder').onclick=()=>folders(result.parent).catch(showError); $('directory-list').replaceChildren();
-      for(const folder of result.items) { const b=el('button','▸ '+folder.name); b.addEventListener('click',()=>folders(folder.path).catch(showError)); $('directory-list').append(b); }
+      for(const folder of result.items) { const b=el('button',undefined,'folder-choice');b.append(window.cgIcon('chevron'),document.createTextNode(folder.name)); b.addEventListener('click',()=>folders(folder.path).catch(showError)); $('directory-list').append(b); }
       if(result.truncated)$('directory-list').append(el('p',tr("Elenco limitato a 250 cartelle: puoi anche incollare un percorso."),'hint'));
     } finally { if(sequence===state.folderSequence)$('use-folder').disabled=false; }
   }
   const panels=window.createCgPanels({state,el,tr,api,projectUrl,sourceBlock,showError,hideViews});
-  const featureUI=window.createCgFeatures({state,el,tr,api,projectUrl,sourceBlock,showError,hideViews,selectSymbol});
+  const featureUI=window.createCgFeatures({state,el,tr,api,projectUrl,sourceBlock,showError,hideViews,selectSymbol,agent:()=>agentUI});
   const flowUI=window.createCgFlows({state,el,tr,api,projectUrl,showError,hideViews,selectSymbol,openFeature:id=>featureUI.open(false,id)});
   const agentUI=window.createCgAgent({state,el,tr,api,showError,change:()=>changeUI});
-  const guideUI=window.createCgGuide({state,el,tr,api,projectUrl,hideViews,showError,openFeatures:()=>featureUI.open(),chooseArea});
+  const guideUI=window.createCgGuide({state,el,tr,api,projectUrl,hideViews,showError,openFeatures:()=>featureUI.open(),chooseArea,agent:()=>agentUI});
   const changeUI=window.createCgChange?.({state,el,tr,api,projectUrl,hideViews,showError,selectSymbol});
   const usageGuide=$('usage-guide');
   function syncUsageGuide() {
@@ -338,7 +343,6 @@
   $('flows-button').onclick=()=>flowUI.open();
   $('technical-button').onclick=()=>chooseArea('.').catch(showError);
   $('change-flow-button').onclick=()=>changeUI?.open();
-  $('efficiency-button').onclick=()=>panels.open('efficiency');
   $('architecture-button').onclick=()=>panels.open('architecture');
   window.addEventListener('cg-preferences',()=>{
     if(!state.project)return;

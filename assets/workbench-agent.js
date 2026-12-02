@@ -5,6 +5,34 @@
    - a change is created (POST /api/changes) and its plan starts; editing still waits for approval in
      "Change with an agent".
    Nothing runs without a click and the session consent the change flow already asks for. */
+/* One readable line per agent event, shared by the run window and "Change with an agent":
+   a label in words and what happened, with code-graph tools named by what they do. */
+window.cgEventText=(event,tr)=>{
+  const outer=event||{},inner=outer.kind==='agent'&&outer.data&&outer.data.kind?outer.data:outer,d=inner.data||{},k=inner.kind||'other';
+  const TOOLS={cg_search:'cerca nel codice',cg_find:'cerca nel codice',cg_locate:'cerca dove intervenire',cg_source:'legge il sorgente',cg_read:'legge il sorgente',
+    cg_callers:'cerca chi la chiama',cg_callees:'cerca cosa chiama',cg_impact:'calcola l’impatto e i test',cg_prepare:'prepara il contesto',cg_verify_plan:'trova i test da lanciare',
+    cg_show:'legge un simbolo',cg_flows:'legge la mappa funzionale',cg_index:'aggiorna l’indice',cg_review:'confronta prima e dopo',cg_check:'esegue i controlli',
+    Read:'legge un file',Grep:'cerca nel testo',Glob:'elenca file',Edit:'modifica un file',Write:'scrive un file'};
+  const short=(value,n=140)=>{const text=String(value??'').replace(/\s+/g,' ').trim();return text.length>n?text.slice(0,n-1)+'…':text;};
+  const clock=seconds=>{const s=Math.max(0,Math.round(seconds));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+  const subject=input=>{if(!input||typeof input!=='object')return short(input,90);for(const key of ['query','q','pattern','symbol','name','id','path','file_path','file','selector','intent'])if(input[key])return short(input[key],90);return '';};
+  const L=label=>tr(label);
+  if(k==='tool'){const raw=String(d.name||''),name=raw.replace(/^mcp__[^_]+(?:-[^_]+)*__/,'').replace(/^code-graph__/,'');const what=TOOLS[name]?tr(TOOLS[name]):name;const about=subject(d.input);
+    const state=d.status==='error'?' · '+tr('non riuscito'):'';return {kind:'tool',label:L('Strumento'),text:what+(about?' «'+about+'»':'')+state};}
+  if(k==='file')return {kind:'file',label:L('File'),text:(d.change==='add'?tr('crea'):d.change==='delete'?tr('elimina'):tr('modifica'))+' '+short(d.path)};
+  if(k==='command')return {kind:'command',label:L('Comando'),text:short(d.command)+(d.exit!==null&&d.exit!==undefined?' · '+tr('uscita')+' '+d.exit:'')};
+  if(k==='usage'){const parts=[];if(d.input_tokens!=null)parts.push(tr('ingresso')+' '+d.input_tokens);if(d.output_tokens!=null)parts.push(tr('uscita')+' '+d.output_tokens);if(d.cached_input_tokens)parts.push(tr('in cache')+' '+d.cached_input_tokens);if(d.cost_usd!=null)parts.push(d.cost_usd+' USD');return {kind:'usage',label:L('Token'),text:parts.join(' · ')};}
+  if(k==='start')return {kind:'start',label:L('Avvio'),text:(d.client==='claude'?'Claude':d.client==='codex'?'Codex':short(d.client))+(d.mode?' · '+(d.mode==='read'?tr('sola lettura'):d.mode==='write'?tr('scrittura nella copia isolata'):short(d.mode)):'')};
+  if(k==='end')return {kind:'end',label:L('Fine'),text:(d.status==='done'?tr('completata'):d.status==='cancelled'?tr('fermata'):d.status==='failed'?tr('non riuscita'):short(d.status))+(d.duration_s!==undefined?' · '+clock(d.duration_s):'')};
+  if(k==='message')return {kind:'message',label:L('Agente'),text:short(inner.text,600)};
+  if(k==='reasoning')return {kind:'reasoning',label:L('Ragiona'),text:short(inner.text,300)};
+  if(k==='error')return {kind:'error',label:L('Errore'),text:short(inner.text,400)};
+  if(k==='state')return {kind:'state',label:L('Stato'),text:short(inner.text||d.state)};
+  if(k==='test')return {kind:'test',label:L('Test'),text:short(inner.text)};
+  if(k==='warning')return {kind:'warning',label:L('Avviso'),text:short(inner.text)};
+  if(k==='step')return {kind:'step',label:L('Passo'),text:short(inner.text)};
+  return {kind:'other',label:L('Evento'),text:short(inner.text||d.type||'')};
+};
 window.createCgAgent=({state,el,tr,api,showError,change})=>{
   const $=id=>document.getElementById(id);
   const it=()=>window.cgI18n&&window.cgI18n.language==='it';
@@ -41,18 +69,18 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
       [`Find the code for “${query}”`,`Use code-graph to find the code for this request: ${query}. Show me the candidate places with file and line references, their callers and the tests to run.`,'ask']);
     // With a function selected the column is shared with its detail: keep its own requests and one general one.
     const general=(it()?[
-      ['Dove intervengo per una richiesta?',`Usa code-graph per indagare questa modifica: ${blank()}. Mostrami dove intervenire con riferimenti a file e riga, cosa potrebbe esserne toccato e quali test lanciare. Non modificare niente.`,'ask'],
+      ['Spiegami questo progetto','Usa code-graph per spiegarmi come è organizzato questo progetto: le aree principali, i punti d\'ingresso e come si chiamano tra loro, con riferimenti a file e riga.','ask'],
+      ['Dove intervengo per una richiesta?',`Usa code-graph per capire dove intervenire per questa richiesta: ${blank()}. Mostrami i punti con riferimenti a file e riga, cosa potrebbe esserne toccato e quali test lanciare. Non modificare niente.`,'ask'],
       ['Cosa va sistemato?','Usa code-graph per eseguire check su questo progetto. Raggruppa i rilievi di sicurezza e i possibili difetti, conferma ciascuno nel sorgente e proponi le correzioni più piccole con i test da lanciare. Non modificare niente.','ask'],
       ['Richieste HTTP senza endpoint','Usa code-graph per elencare le richieste HTTP di questo progetto che non raggiungono nessuna route e, per ciascuna, dimmi se l\'endpoint manca, è stato rinominato o sta in un altro servizio, con file e riga. Non modificare niente.','ask'],
       ['Rivedi la mia ultima modifica','Usa code-graph per rivedere cosa ha toccato la mia modifica rispetto a HEAD: firme cambiate, nuovi rilievi e test da lanciare.','ask'],
-      ['Spiegami questo progetto','Usa code-graph per spiegarmi come è organizzato questo progetto: le aree principali, i punti d\'ingresso e come si chiamano tra loro, con riferimenti a file e riga.','ask'],
       ['Fai una modifica',`${blank()}.`,'change']
     ]:[
-      ['Where do I change the code for a request?',`Use code-graph to investigate this change: ${blank()}. Show me where to intervene with file and line references, what could be affected and which tests to run. Do not edit anything.`,'ask'],
+      ['Explain this project','Use code-graph to explain how this project is organised: its main areas, entry points and how they call each other, with file and line references.','ask'],
+      ['Where do I change the code for a request?',`Use code-graph to find where to work for this request: ${blank()}. Show me the places with file and line references, what could be affected and which tests to run. Do not edit anything.`,'ask'],
       ['What needs fixing?','Use code-graph to run check on this project. Group the security findings and the possible defects, confirm each one in the source and propose the smallest fixes with the tests to run. Do not edit anything.','ask'],
       ['HTTP requests with no endpoint','Use code-graph to list the HTTP requests in this project that reach no route and, for each one, tell me whether the endpoint is missing, was renamed or lives in another service, with file and line references. Do not edit anything.','ask'],
       ['Review my last change','Use code-graph to review what my change touched compared with HEAD: changed signatures, new findings and the tests to run.','ask'],
-      ['Explain this project','Use code-graph to explain how this project is organised: its main areas, entry points and how they call each other, with file and line references.','ask'],
       ['Make a change',`${blank()}.`,'change']
     ]);
     items.push(...(detail?general.slice(0,1):general));
@@ -150,7 +178,7 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
       row.append(meta,el('span',item.question,'agent-row-question'));
       const answer=item.result&&(item.result.text||item.result.summary);
       if(answer)row.append(el('span',String(answer).replace(/```[\s\S]*?(```|$)/g,' ').replace(/[#*`>]+/g,'').replace(/\s+/g,' ').trim().slice(0,280),'agent-row-preview'));
-      else if(['starting','running'].includes(item.status)){const last=item.events.slice(-1)[0];row.append(el('span',last?step(last).slice(0,160)||last.kind:tr('L’agente sta partendo…'),'agent-row-preview step'));}
+      else if(['starting','running'].includes(item.status)){const last=item.events.slice(-1)[0];row.append(el('span',last?window.cgEventText(last,tr).text.slice(0,160)||window.cgEventText(last,tr).label:tr('L’agente sta partendo…'),'agent-row-preview step'));}
       row.onclick=()=>openRun(item);
       const li=el('li');li.append(row);return li;
     }));
@@ -159,16 +187,6 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
 
   function label(status){return status==='done'?tr('completata'):['running','starting'].includes(status)?tr('in corso…'):status==='cancelled'?tr('fermata'):status==='failed'?tr('non riuscita'):tr(status||'');}
   function clock(ms){const s=Math.max(0,Math.round(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
-  function step(event){
-    const d=event.data||{},k=event.kind;
-    if(k==='tool')return `${d.name||''}${d.status?' · '+d.status:''}${d.input?'  '+JSON.stringify(d.input).slice(0,180):''}`;
-    if(k==='file')return `${d.change||''} ${d.path||''}`;
-    if(k==='usage')return Object.entries(d).filter(([,v])=>v!==null&&v!==undefined).map(([key,v])=>key+' '+v).join(' · ');
-    if(k==='start')return `${d.client||''} · ${d.mode||''}`;
-    if(k==='end')return `${d.status||''}${d.duration_s!==undefined?' · '+clock(d.duration_s*1000):''}`;
-    if(k==='other')return d.type||'';
-    return String(event.text||'').slice(0,600);
-  }
   // The run window: every step of one run, for sessions longer than a glance at the column.
   function openRun(item){viewing=item;renderDialog();const dialog=$('agent-run-dialog');if(!dialog.open)dialog.showModal();}
   function renderDialog(){
@@ -178,7 +196,7 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
     $('agent-run-meta').textContent=`${item.client==='codex'?'Codex':'Claude'} · ${label(item.status)} · ${clock(elapsed)}`;
     $('agent-run-question').textContent=item.question;
     const list=$('agent-run-events'),stick=list.scrollTop+list.clientHeight>=list.scrollHeight-8;
-    list.replaceChildren(...item.events.slice(-400).map(event=>{const li=el('li');li.append(el('time',typeof event.t==='string'?event.t.slice(11,19):''),el('span',event.kind,'k '+event.kind),el('span',step(event),'x'));return li;}));
+    list.replaceChildren(...item.events.filter(event=>event.kind!=='other').slice(-400).map(event=>{const line=window.cgEventText(event,tr),li=el('li');li.append(el('time',typeof event.t==='string'?event.t.slice(11,19):''),el('span',line.label,'k '+line.kind),el('span',line.text,'x'));return li;}));
     if(!item.events.length)list.append(el('li',tr('in attesa del primo passo…'),'hint'));
     if(stick)list.scrollTop=list.scrollHeight;
     const answer=item.result&&(item.result.text||item.result.summary);
@@ -257,5 +275,15 @@ window.createCgAgent=({state,el,tr,api,showError,change})=>{
     else{const index=selected;refresh();const nodes=$('agent-suggestions').children;if(index>=0&&index<nodes.length)nodes[index].click();}
     renderRuns();
   });
-  return {refresh};
+  // Other views hand a request to the column: it shows there, with its type, and runs on the same path
+  // (consent, history, run window). run:false only fills the field and focuses it.
+  async function send({text='',kind:type='ask',run:go=true}={}){
+    fold(false);
+    const box=$('agent-prompt');box.value=text;selected=-1;owned=true;chosenLabel='';kind=type==='change'?'change':'ask';
+    for(const node of $('agent-suggestions').children)node.setAttribute('aria-pressed','false');
+    $('agent-copied').textContent='';$('agent-status').textContent='';mode();
+    $('agent-dock').scrollIntoView({block:'nearest',behavior:'smooth'});box.focus({preventScroll:true});
+    if(go&&text.trim())await run().catch(error=>{$('agent-run').disabled=false;showError(error);});
+  }
+  return {refresh,send};
 };

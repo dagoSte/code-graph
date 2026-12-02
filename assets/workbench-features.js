@@ -1,5 +1,5 @@
 'use strict';
-window.createCgFeatures = ({state,el,tr,api,projectUrl,sourceBlock,showError,hideViews,selectSymbol}) => {
+window.createCgFeatures = ({state,el,tr,api,projectUrl,sourceBlock,showError,hideViews,selectSymbol,agent}) => {
   const $=id=>document.getElementById(id);
   let listSequence=0,epoch=0,selected=null,symbolSelector=null,prepared=null,blob=null,frame=null,graphIds=new Set(),catalog=null,tab='understand',screen=0;
   const current=stamp=>stamp===epoch&&state.view==='features'&&!$('features').hidden;
@@ -37,7 +37,7 @@ window.createCgFeatures = ({state,el,tr,api,projectUrl,sourceBlock,showError,hid
     const heading=el('div',undefined,'section-head');heading.append(el('h2',card.title),el('span',`${status(card.provenance)} · ${status(card.stage)}`,'tag'));detailBox.append(heading);
     if(card.summary)detailBox.append(el('p',card.summary,'panel-lead'));
     const tabs=el('div',undefined,'tabs');
-    for(const [key,label] of [['understand','Capisci'],['prepare','Prepara per AI'],['review','Rivedi modifica']]){const control=button(label,()=>{tab=key;draw(card,detailBox,stamp);});control.setAttribute('aria-selected',String(tab===key));tabs.append(control);}detailBox.append(tabs);
+    for(const [key,label] of [['understand','Capisci'],['prepare','Prepara la modifica'],['review','Rivedi modifica']]){const control=button(label,()=>{tab=key;draw(card,detailBox,stamp);});control.setAttribute('aria-selected',String(tab===key));tabs.append(control);}detailBox.append(tabs);
     const content=el('div',undefined,'feature-content');detailBox.append(content);
     if(tab==='understand'){
       content.append(el('p',tr('Le schede dichiarano uno scopo; le chiamate nel grafo mostrano i collegamenti risolti.'),'hint'));
@@ -68,7 +68,15 @@ window.createCgFeatures = ({state,el,tr,api,projectUrl,sourceBlock,showError,hid
           output.append(button('Scarica pacchetto JSON',()=>download(packet,'feature-context.json')));
           output.append(el('pre',JSON.stringify(packet),'source'));
         }catch(error){if(seq===request&&drawEpoch===screen&&tab==='prepare')problem(error,stamp);}} ,'primary');
-      subjects.onchange=()=>{request++;output.replaceChildren();};content.append(label,intent,subjects,budgetLabel,budget,generate,output);
+      subjects.onchange=()=>{request++;output.replaceChildren();};
+      // Straight to the agent: it rebuilds this context with code-graph from the feature and the goal.
+      const goal=()=>{const text=intent.value.trim();if(!text){output.replaceChildren(el('p',tr('Scrivi prima cosa vuoi modificare.'),'warning'));intent.focus();return null;}return text;};
+      const where=`${card.title} (${card.id})`;
+      const ask=button('Chiedi all’agente',()=>{const text=goal();if(text&&agent)agent().send({text:tr('Usa code-graph per preparare questa modifica alla funzionalità {f}: {t}. Indicami dove intervenire con file e riga, cosa può esserne toccato e quali test lanciare. Non modificare niente.').replace('{f}',where).replace('{t}',text),kind:'ask'});},'primary');
+      const make=button('Fai la modifica con l’agente',()=>{const text=goal();if(text&&agent)agent().send({text:tr('Funzionalità {f}: {t}').replace('{f}',where).replace('{t}',text),kind:'change'});});
+      generate.classList.remove('primary');
+      const actions=el('div',undefined,'guide-actions');actions.append(ask,make,generate);
+      content.append(label,intent,subjects,budgetLabel,budget,actions,el('p',tr('«Genera pacchetto AI» mostra il contesto qui, da scaricare o copiare in un’altra chat.'),'hint'),output);
     }else{
       content.append(el('p',tr('Dopo la modifica aggiorna l’analisi, poi confronta con la preparazione precedente.'),'hint'));
       if(prepared?.root===state.project.path&&prepared.feature===card.id)content.append(button('Confronta con preparazione',()=>review(content,stamp),'primary'));
@@ -85,7 +93,7 @@ window.createCgFeatures = ({state,el,tr,api,projectUrl,sourceBlock,showError,hid
     const stamp=++epoch,box=$('features'),generation=state.generation,navigation=state.navigation;catalog=null;if(prepared&&prepared.root!==state.project.path)prepared=null;
     if(!preserve){selected=null;symbolSelector=null;tab='understand';}
     if(featureId){selected=featureId;symbolSelector=null;}
-    box.replaceChildren(el('span','CODE-GRAPH / '+tr('Funzionalità'),'eyebrow'),el('h1',tr('Capisci e modifica')),el('p',tr('Individua il flusso e l’impatto, prepara il contesto per l’agente e confronta il risultato dopo la modifica.'),'panel-lead'));
+    box.replaceChildren(el('span','CODE-GRAPH / '+tr('Funzionalità'),'eyebrow'),el('h1',tr('Funzionalità')),el('p',tr('Individua il flusso e l’impatto, prepara il contesto per l’agente e confronta il risultato dopo la modifica.'),'panel-lead'));
     const controls=el('div',undefined,'feature-controls'),query=el('input');query.id='feature-search';query.type='search';query.placeholder=tr('Cerca una funzionalità o un punto d’ingresso');query.setAttribute('aria-label',query.placeholder);
     const confidence=el('select');confidence.id='feature-confidence';confidence.setAttribute('aria-label',tr('Confidenza'));for(const [value,label] of [['high','Risoluzioni dirette'],['medium','Dirette e inferite'],['low','Includi ipotesi']]){const option=el('option',tr(label));option.value=value;confidence.append(option);}confidence.value='medium';
     const depth=el('select');depth.id='feature-depth';depth.setAttribute('aria-label',tr('Profondità'));for(const value of [1,2,3]){const option=el('option',String(value));option.value=String(value);depth.append(option);}depth.value='2';controls.append(query,confidence,depth);box.append(controls);
