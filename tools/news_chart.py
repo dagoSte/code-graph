@@ -20,8 +20,8 @@ ROWS = [  # language, project, share of the calls the compiler binds to project 
     ('TypeScript', 'zod', 66.4),
     ('JavaScript', 'express', 97.6),
     ('JavaScript', 'axios', 90.2),
-    ('PHP', 'monolog', 92.1),
-    ('PHP', 'Slim', 80.4),
+    ('PHP', 'monolog', 94.4),
+    ('PHP', 'Slim', 97.5),
 ]
 TEXT = dict(title='Calls linked to the code they reach',
             subtitle='Measured call by call against each language’s compiler or type checker',

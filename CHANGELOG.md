@@ -19,7 +19,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
   | JavaScript | express, axios (`tsc --checkJs`) | 97.6%, 90.2% |
   | Go | chi, cobra (go/types) | 96.2%, 94.3% |
   | Python | rich, httpx (mypy) | 94.6%, 97.3% |
-  | PHP | monolog, Slim (PHPStan) | 92.1%, 80.4% |
+  | PHP | monolog, Slim (PHPStan) | 94.4%, 97.5% |
   | Swift | Alamofire (swiftc) | 80.9% |
   | TypeScript | hono, zod (tsc) | 86.8%, 66.4% |
 
@@ -32,6 +32,9 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Values returned by calls keep their class** in Python and TypeScript, also through `with X() as x`, through a
   method that returns `this` or a call on `this` without writing a type, and through a module member that is a
   class's static factory (`const stringType = ZodString.create`, exported as `string`: `z.string().min(2)`).
+- **PHP values returned by calls keep their declared class**: `$d = $this->make()`, `Factory::create()` and
+  chains through `: self`, `: static` or `: Foo` return types type their receivers; a chain split over lines
+  places each call on the line of its method name.
 - **Python objects built from a module attribute keep their class**: `url = httpx.URL(...)` with `import httpx`
   is a `URL` when the package re-exports a project class of that name, so `url.join()` and `client.get()` are linked.
 - **A function under a type assertion is a function**: `const f = <T>(x: T) => ...`, which the grammar can read
@@ -53,7 +56,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Source folders named `storage`, `cache`, `build`, `dist`, `coverage` or `env`** are indexed inside
   `lib`, `src`, `Sources`, `pkg`, `internal` or `test(s)`; at the project root they are still skipped.
 - **The READMEs** show what each language links and how to read `high`, `medium` and unlinked calls.
-  Index format 1.7.2: existing indexes are rebuilt.
+  Index format 1.7.3: existing indexes are rebuilt.
 
 **1.9.0 — locate, readable answers, Django scale, a full guide and field fixes**
 

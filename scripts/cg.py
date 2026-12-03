@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.7.2"
+INDEX_VERSION = "1.7.3"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -250,7 +250,7 @@ class Extractor:
                 else:
                     new_func = sidx
                     self.param_types(n, sidx, cls)
-                    if self.f in ("python", "js"):
+                    if self.f in ("python", "js", "php"):
                         returns = n.child_by_field_name("return_type")
                         if returns is None and n.type in ("variable_declarator", "public_field_definition", "field_definition"):
                             value = declared_value(n)
@@ -1291,7 +1291,9 @@ class Extractor:
                 ty = self.vtypes.get(func, {}).get(txt(right))  # self.repo = repo keeps the parameter's annotation
         if left is None:
             return
-        if not ty and self.f in ("python", "js") and right is not None and right.type in ("call", "call_expression", "await", "await_expression"):
+        if not ty and self.f in ("python", "js", "php") and right is not None and right.type in (
+                "call", "call_expression", "await", "await_expression", "member_call_expression",
+                "nullsafe_member_call_expression", "scoped_call_expression"):
             ty = self.spec_of(right, func, cls)   # x = Text(""), x = repo.load(): typed by what the call returns
         lt = left.type
         if lt in ("variable_name", "identifier"):
@@ -1318,9 +1320,11 @@ class Extractor:
     def spec_of(self, node, func, cls, depth=0):
         """The type an expression has, for Python and JS/TS: a known type name, or `ret:<callee>` for the value a
         call returns (`ret:Text`, `ret:Console#export_text`), followed at resolve time through declared return types."""
-        if node is None or depth > 6 or self.f not in ("python", "js"):
+        if node is None or depth > 6 or self.f not in ("python", "js", "php"):
             return None
         t = node.type
+        if self.f == "php":
+            return self.php_spec(node, func, cls, depth)
         if t in ("parenthesized_expression", "await", "await_expression", "non_null_expression"):
             inner = next((c for c in node.named_children if c.type != "comment"), None)
             return self.spec_of(inner, func, cls, depth + 1)
@@ -1357,6 +1361,36 @@ class Extractor:
                             and obj.type in ("identifier", "attribute") and not self.is_shadowed(txt(fn).split(".")[0], func):
                         return "ret:" + txt(fn)   # httpx.URL(...): a class of an imported module, checked at resolve time
                 return "ret:" + receiver + "#" + txt(attr) if receiver else None
+        return None
+
+    def php_spec(self, node, func, cls, depth):
+        """PHP: `$this->make()`, `$repo->load()`, `Factory::create()`, `self::create()`: `ret:<receiver>#<method>`,
+        followed at resolve time through declared return types."""
+        t = node.type
+        if t == "parenthesized_expression" and node.named_children:
+            return self.php_spec(node.named_children[0], func, cls, depth + 1)
+        if t == "variable_name":
+            if txt(node) == "$this":
+                return self.syms[cls]["name"] if cls is not None else None
+            return self.type_of(node, func, cls)
+        if t == "object_creation_expression":
+            return self.new_type(node)
+        if t in ("member_call_expression", "nullsafe_member_call_expression"):
+            name, obj = node.child_by_field_name("name"), node.child_by_field_name("object")
+            if name is None or name.type != "name" or obj is None:
+                return None
+            receiver = self.php_spec(obj, func, cls, depth + 1)
+            return "ret:" + receiver + "#" + txt(name) if receiver and depth < 6 else None
+        if t == "scoped_call_expression":
+            name, scope = node.child_by_field_name("name"), node.child_by_field_name("scope")
+            if name is None or name.type != "name" or scope is None:
+                return None
+            receiver = txt(scope)
+            if receiver in ("self", "static"):
+                receiver = self.syms[cls]["name"] if cls is not None else None
+            elif receiver == "parent" or receiver.startswith("$"):
+                return None
+            return "ret:" + receiver + "#" + txt(name) if receiver else None
         return None
 
     def type_of(self, obj, func, cls):
@@ -2549,6 +2583,10 @@ def resolve(db):
     def returned_class(sid, owner_class):
         """The project class a function or method declares it returns: `-> Text`, `: Promise<Repo>`, `-> Self`."""
         text = returns.get(sid, '').strip().strip('"\'')
+        if langs[file_of[sid]] == "php":
+            text = text.lstrip("?")
+            if text in ("self", "static", "$this"):
+                return owner_class
         if text.startswith("ret:"):   # inferred from the method's returns: follow it like a call's result
             return spec_class(file_of[sid], text)
         for wrapper in (r"^(?:typing\.)?Optional\[(.+)\]$", r"^Promise<(.+)>$", r"^(?:typing\.)?Awaitable\[(.+)\]$",

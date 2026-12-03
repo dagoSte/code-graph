@@ -107,6 +107,23 @@ class PhpDeclaredTypes(TypeScriptBindings):
             self.assertEqual({(b, c) for a, b, c in edges if a == caller and b.endswith('seed')},
                              {('Dispatch.seed', 'medium'), ('Impl.seed', 'medium'), ('Other.seed', 'medium')}, caller)
 
+    def test_values_returned_by_calls_keep_their_declared_class(self):
+        edges = self.index({'src/M.php': '<?php\nclass Dispatcher {\n  public function add(): self { return $this; }\n'
+                            '  public function handle(): void {}\n'
+                            '  public static function create(): ?Dispatcher { return new Dispatcher(); }\n}\n'
+                            'class Request { public function withHeader(): static { return $this; } public function send(): void {} }\n'
+                            'class Test {\n  protected function make(): Dispatcher { return new Dispatcher(); }\n'
+                            '  protected function request(): Request { return new Request(); }\n'
+                            '  public function run(): void {\n    $d = $this->make();\n    $d->add()->handle();\n'
+                            '    $e = Dispatcher::create();\n    $e->handle();\n'
+                            '    $this\n      ->request()\n      ->withHeader()\n      ->send();\n  }\n}\n'})
+        found = {(b, c) for a, b, c in edges if a == 'Test.run'}
+        for target in ('Test.make', 'Dispatcher.add', 'Dispatcher.handle', 'Dispatcher.create', 'Request.withHeader', 'Request.send'):
+            self.assertIn((target, 'high'), found)
+        with contextlib.closing(cg.connect(str(self.root))) as db:
+            lines = dict(db.execute("SELECT name,line FROM calls WHERE name IN ('request','withHeader','send')"))
+        self.assertEqual(lines, {'request': 17, 'withHeader': 18, 'send': 19})   # a split chain: the line of each name
+
 
 class JavaScriptImports(TypeScriptBindings):
     def test_default_imports_and_requires_reach_the_class_and_globals_stay_outside(self):

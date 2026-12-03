@@ -107,8 +107,9 @@ def handle_call(extractor, n, func, cls):
             extractor.calls[-1]['php_receiver'] = obj
             return
         o = txt(obj)
-        ty = None if o == "$this" else extractor.type_of(obj, func, cls)
+        ty = None if o == "$this" else (extractor.type_of(obj, func, cls) or extractor.spec_of(obj, func, cls))
         extractor.add_call(n, func, txt(nm), "self" if o == "$this" else ("typed" if ty else "obj"), ty or o.lstrip("$"))
+        extractor.calls[-1]["line"] = nm.start_point[0] + 1   # a chain split over lines: the line of the method name
     elif t == "scoped_call_expression":
         nm, sc = n.child_by_field_name("name"), txt(n.child_by_field_name("scope"))
         if nm is None or nm.type != "name":
