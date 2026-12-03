@@ -16,7 +16,7 @@ No adapter claims complete language or cross-dialect semantics.
 | JavaScript / TypeScript / TSX | `language_javascript.py` | Call extraction, module bindings, exports and module resolution |
 | Go | `language_go.py` | Package declarations, receiver facts and isolated local-module resolution |
 | Dart | `language_dart.py` | Libraries with parts and exports, relative/local package imports with URI identity guards, calls on objects whose class the source states, overrides in project subtypes |
-| Java | `language_java.py` | Source-root/package type binding and non-overloaded static/private/final methods |
+| Java | `language_java.py` | Package, import and module type binding; calls on typed receivers through the project hierarchy, overloads, generics, overrides as medium |
 | Swift | `language_swift.py` | File-local private functions/static methods, explicit SDK and overload abstentions |
 | SQL (SQLite subset) | `language_sql.py` | Source declarations and resource read/write observations, separate from call edges |
 
@@ -64,7 +64,7 @@ reading a specification is not a substitute for checking an implementation.
 | TypeScript, present | [Module resolution](https://www.typescriptlang.org/docs/handbook/modules/reference.html) and [type compatibility](https://www.typescriptlang.org/docs/handbook/type-compatibility) | ESM/CommonJS resolution and structural compatibility; syntax support is not full type checking |
 | Go, subset implemented | [Go specification](https://go.dev/ref/spec) and [coverage](GO.md) | Packages and concrete receivers; interface dispatch and promoted embedded methods abstain |
 | Dart, subset implemented | [Specification status](https://dart.dev/resources/language/spec) and [coverage](DART.md) | Libraries, imports, typed receivers, mixins and extensions; generic element types beyond `List`/`Iterable`/`Set` and dot shorthands abstain; the Dart 3 specification is still in progress |
-| Java, subset implemented | [Java SE 17 method invocation](https://docs.oracle.com/javase/specs/jls/se17/html/jls-15.html#jls-15.12) | [Coverage](JAVA.md): overload groups and virtual dispatch abstain; static/private/final bindings are separate facts |
+| Java, measured against javac | [Java SE 17 method invocation](https://docs.oracle.com/javase/specs/jls/se17/html/jls-15.html#jls-15.12) | [Coverage](JAVA.md): 99% of the calls javac binds in two projects, no wrong high edge; untyped lambda parameters and target-typed generics stay unlinked |
 | Swift, subset implemented | [The Swift Programming Language](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/) and [official extension reference source](https://github.com/swiftlang/swift-book/blob/main/TSPL.docc/LanguageGuide/Extensions.md) | [Coverage](SWIFT.md): distinct extension owners; bounded private/static binding excludes overloads, SDK collisions and member contexts |
 | SQL, SQLite resource subset | [SQLite syntax](https://www.sqlite.org/lang.html) and [CTEs](https://www.sqlite.org/lang_with.html) | [Coverage](SQL.md): source declarations, explicit FROM/DML resource candidates; no runtime binding or cross-file migration inference. Other dialects, including PostgreSQL, remain future work |
 

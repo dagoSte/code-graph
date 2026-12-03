@@ -4,7 +4,28 @@ Recorded code-graph versions, newest first. Entries follow the repository's
 version changes and review records. Version 1.1.0 describes the original snapshot
 reviewed before the first commit; Git history starts with 1.1.1.
 
-**Unreleased — Dart calls on objects, measured against the Dart analyzer; limits said where they matter**
+**Unreleased — Java and Dart calls on objects, measured against their compilers; limits said where they matter**
+
+- **Java resolves calls on objects.** Receivers and arguments are typed from parameters,
+  locals (`var` too), fields, for-each and pattern variables, casts, `new`, literals and
+  declared return types, with class type arguments substituted and a few JDK generic results
+  (`List.get`, `Map.get`, `Optional.get`). Methods follow the project hierarchy; overloads are
+  chosen with Java's three phases; anonymous classes, enum constants (they run a constructor)
+  and implicit `super()` are calls. Tests in `src/test/java` reach `src/main/java` of the same
+  module; a type found only in another module gives medium edges. Measured with `javac` on
+  Apache Commons Lang and jsoup: from 2.4% and 3.0% of the calls to 99.0% and 99.1%, with no
+  wrong high-confidence edge ([JAVA](docs/JAVA.md)).
+- **Overridden methods are medium, in Java and Dart.** When project subtypes override the
+  method a call binds, the object decides at run time: the declared method and every override
+  are medium edges. `high` now means the one definition the call can reach.
+- **Calls on outside types are counted apart.** A Java or Dart call on a `List`, a
+  `BuildContext`, a `String` or another type the project does not declare is recorded as
+  external; `cg stats` (`external_receivers`) and the index warning no longer count it as a
+  gap. In the measured Flutter app the share of linked calls with a project name goes from
+  83% to 88%, and 1 of 3,106 calls marked external reaches project code (a class in a file the
+  parser cannot read). Index format 1.6.0: existing indexes are rebuilt.
+- **The READMEs show what each language links**, measured against the compiler where one was
+  available, and how to read `high`, `medium` and unlinked calls.
 
 - **Dart resolves calls on objects.** Typed fields, parameters and locals, constructor values,
   declared return types (`Future<T>` after `await`), record typedefs, chains through fields,
@@ -15,8 +36,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
   files, `export` chains, local functions (now symbols) and unnamed `library;` are read; an
   outside or `dart:` import no longer hides a project name. Measured with the Dart analyzer:
   a Flutter app goes from 8.6% to 98.6% of its calls, the Flutter framework from 2.2% to 68.8%,
-  with no wrong high-confidence edge in either ([DART](docs/DART.md)). Index format 1.5.0:
-  existing indexes are rebuilt.
+  with no wrong high-confidence edge in either ([DART](docs/DART.md)).
 - **Limits are reported where they matter.** `cg index` and `cg stats` print, per language,
   how many call sites use the name of a project function but stay unlinked, and which Dart
   files the parser cannot read. `impact` and `callers` (CLI, JSON and MCP) list the unlinked

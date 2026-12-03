@@ -1022,8 +1022,8 @@ class DartLibraries:
         return self.value_type(self.symbols[member][0],fact.get('type',''),self.symbols[member][1])
 
     def dispatch(self,cls,name,static):
-        """Targets of a member call on a class: the member found by lookup (high), and overrides in project subtypes
-        (medium) because the object at run time can be any of them."""
+        """Targets of a member call on a class: the member found by lookup, and overrides in project subtypes. With
+        overrides every target is medium, because the object at run time can be any of them; without, the member is high."""
         member,known=self.lookup(cls,name)
         if member is None:
             if known and not static:return self.extension(cls,name)
@@ -1033,12 +1033,14 @@ class DartLibraries:
             if fact['role']=='constructor' or (fact['role']=='method' and fact['static']):return [(member,'high')]
             return []
         if fact['role'] not in ('method','getter') or fact['static']:return []
-        out=[(member,'high')] if fact['role']=='method' else []
+        overriding=[]
         for sub in sorted(self.subtypes(cls)):
             override=self.definitions[sub,name]
             if len(override)==1 and override[0]!=member and self.facts[override[0]]['role']=='method' and not self.facts[override[0]].get('abstract'):
-                out.append((override[0],'medium'))
-        return out
+                overriding.append((override[0],'medium'))
+        # With overrides in the project the object decides at run time: the declared member is medium too.
+        out=[(member,'medium' if overriding else 'high')] if fact['role']=='method' else []
+        return out+overriding
 
     def extension(self,cls,name):
         """An extension method: one extension in scope declares the name on this class or a supertype."""
@@ -1140,6 +1142,75 @@ class DartLibraries:
             # The receiver is type-tested in this function: the declared member is no longer the certain target.
             return [(sid,'medium') for sid,_ in targets]
         return targets
+
+    def external(self,fid,owner,name,receiver,line=None):
+        """True when a call without targets leaves the project: its receiver is declared or built with a type no
+        project library declares (List, BuildContext, ProviderContainer), is a member inherited from an external
+        supertype (ref in a ConsumerState), or the call itself is such an inherited member (integer() in a Table)."""
+        if self.files[fid]['excluded']:return False
+        if 'project_types' not in self.memo:
+            self.memo['project_types']={fact['name'] for fact in self.facts.values() if fact.get('role') in self.TYPES}
+        names=self.memo['project_types']
+        def outside(type_name):
+            base=type_name.split('<')[0].rstrip('?').strip().split('.')[-1]
+            return bool(base) and base[:1].isupper() and base not in names and base not in ('Object','dynamic')
+        info=self.scopes.get(owner,{})
+        cls=self.enclosing(owner)
+        if cls is not None and self.facts[cls]['role']=='extension':cls=None
+        if not receiver:
+            if cls is None or self.local_function(owner,name,line) is not None or name in info.get('types',{}):return False
+            member,known=self.lookup(cls,name)
+            return member is None and not known and not self.top_level(fid,name)
+        parts=receiver.split('.')
+        first=parts[0]
+        # Only a receiver that is itself the external value: a chain through it may come back to project types
+        # (list.first, Theme.of(context).extension<T>()).
+        if len(parts)!=1:return False
+        if first.endswith('()'):
+            return outside(first[:-2]) and not self.namespace(fid,first[:-2])
+        if first.startswith('@') or first=='super':return False
+        if first in info.get('types',{}):
+            value=info['types'][first]
+            inside=[entry for entry in info.get('scoped',{}).get(first,[]) if line is not None and entry[1]<=line<=entry[2]]
+            if inside:value=max(inside,key=lambda entry:(entry[1],-entry[2]))[0]
+            if not value or value=='?' or '|' in value:return False
+            if value.startswith('list:'):return True   # List, Iterable or Set: the SDK's own methods
+            if value.startswith('new:'):return outside(value[4:].partition('.')[0])
+            if value.startswith('param:'):
+                # A closure parameter handed in by an external API: Provider((ref) {...}), test((tester) {...}).
+                callee,receiver_text=value[6:].split('~')[:2]
+                return not receiver_text and outside(callee) and not self.namespace(fid,callee)
+            if value.startswith(('expr:','await:')):
+                chain=value.partition(':')[2].split('.')
+                head=chain[0].removesuffix('()')
+                if outside(head) and not self.namespace(fid,head) and not any(e['prefix']==head for e in self.files[fid]['imports']):return True
+                if len(chain)==1 and chain[0].endswith('()'):
+                    # A project function whose declared result is an external type: _container() -> ProviderContainer.
+                    found=self.top_level(fid,head)
+                    if len(found)==1 and self.facts[found[0][0]]['role']=='function':
+                        declared=self.facts[found[0][0]].get('type','') or ''
+                        return bool(declared) and ':' not in declared and outside(declared.removeprefix('Future<').rstrip('>') if value.startswith('await:') else declared)
+                return False
+            if ':' in value:return False
+            if not outside(value):
+                kind,current=self.receiver_type(fid,owner,cls,info,first,line)
+                return len(parts)==1 and kind=='instance' and current is not None and self.lookup(current,name)==(None,False)
+            return True
+        if first in info.get('blocked',[]):return False
+        kind,current=self.receiver_type(fid,owner,cls,info,first,line)
+        if len(parts)==1 and kind in ('instance','static') and current is not None:
+            member,known=self.lookup(current,name)
+            return member is None and not known
+        if cls is not None and first!='this':
+            member,known=self.lookup(cls,first)
+            if member is not None:
+                declared=self.facts[member].get('type','') or ''
+                return ':' not in declared and outside(declared) if declared else False
+            if not known and not first[:1].isupper() and first!='widget':
+                return not self.namespace(fid,first) and not any(e['prefix']==first for e in self.files[fid]['imports'])
+        if outside(first) and not self.namespace(fid,first):
+            return not any(entry['prefix']==first for entry in self.files[fid]['imports'])
+        return False
 
     def walk(self,kind,current,parts,fid,owner,awaited=False):
         """Follow fields, getters and calls from a receiver's class; (kind, class) or (None, None)."""

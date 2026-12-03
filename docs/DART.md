@@ -41,9 +41,9 @@ network access or project execution.
   `widget` the type `W`; Riverpod `ref.read(p)`/`ref.watch(p)` give the `T` of a
   `Provider<T>` and `p.notifier` the controller of a `NotifierProvider<C, S>` family.
 - Members are looked up in the class, its mixins and superclasses declared in the
-  project. The declared member is the high-confidence static target; overrides in
-  project subtypes (`extends`, `with`, `implements`) are added as medium, because the
-  object at run time can be any of them. A call on an abstract interface method
+  project. Without overrides the declared member is high. When project subtypes
+  (`extends`, `with`, `implements`) override it, the object at run time decides: the
+  declared member and every override are medium. A call on an abstract interface method
   therefore reaches every implementation. Extension methods resolve when exactly one
   extension in scope declares the name on the class or a supertype.
 - Inside a class, an unqualified name is the class member when the class or its
@@ -67,6 +67,16 @@ network access or project execution.
   recovered reliably and keep their file out; `cg index` names those files.
   URI escapes, interpolation, query/fragment and encoded paths are not followed.
   No pubspec resolution, config generation or implicit compiler/dependency discovery.
+- A call without targets on a receiver that is itself an external value is recorded as
+  external, not as a gap: a parameter or local declared with a type no project library
+  declares (`BuildContext`, `List<T>`), a value built by such a type or by a project
+  function returning one (`ProviderContainer()`), a closure parameter an external API
+  passes (`Provider((ref) {...})`), a member inherited from an external supertype (`ref`
+  in a `ConsumerState`), a type name (`Theme.of`) and unqualified members inherited from
+  an external class (`integer()` in a Drift `Table`). A chain through such a value can
+  return to project types, so only the receiver itself counts. `cg stats` reports these
+  calls apart; in the app below, 1 of 3,106 calls so marked reaches project code
+  (a class in a file the parser cannot read).
 - Calls and references use exclusive Dart resolution. High confidence describes
   the static binding, not execution. SDK/compiler diagnostics remain separate.
 
@@ -82,10 +92,14 @@ The Dart analyzer (package `analyzer` 14.7, Dart 3.14) resolved every method cal
 and constructor in two projects. Each analyzer target inside the project was compared
 with code-graph's edge at the same line and name.
 
-| Project | Calls the analyzer resolves | Found, engine 1.9.0 | Found, this engine | High edges wrong |
-|---|---:|---:|---:|---:|
-| Flutter app with Riverpod and Drift (201 files) | 2,879 | 8.6% | 98.6% | 0 of 2,699 |
-| Flutter framework `packages/flutter` (2,900 files) | 212,630 | 2.2% | 68.8% | 0 of 143,939 |
+| Project | Calls the analyzer resolves | Found, engine 1.9.0 | Found, this engine | Found with high confidence | High edges wrong |
+|---|---:|---:|---:|---:|---:|
+| Flutter app with Riverpod and Drift (201 files) | 2,879 | 8.6% | 98.6% | 83.0% | 0 of 2,390 |
+| Flutter framework `packages/flutter` (2,900 files) | 212,630 | 2.2% | 68.8% | 65.9% | 0 of 140,021 |
+
+Remeasured on 3 December 2026 after overridden members became medium (see Members above):
+the share found is unchanged, and the high edges that remain are the calls with one
+possible target.
 
 The comparison found four wrong rules before release, each now a test: a local
 function in another block hiding a global one, an unreadable mixin skipped in member

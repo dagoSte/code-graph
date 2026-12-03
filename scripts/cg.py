@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.5.0"
+INDEX_VERSION = "1.6.0"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS guarded_definitions(file_id INT,symbol_id INT,line IN
 CREATE INDEX IF NOT EXISTS i_assignment_class ON assignments(class_id,name);
 CREATE TABLE IF NOT EXISTS bases(symbol_id INT, base TEXT, base_id INT);
 CREATE TABLE IF NOT EXISTS edges(caller_id INT, callee_id INT, call_id INT, conf TEXT);
+CREATE TABLE IF NOT EXISTS external_calls(call_id INTEGER PRIMARY KEY);
 CREATE INDEX IF NOT EXISTS i_sym_name ON symbols(name); CREATE INDEX IF NOT EXISTS i_sym_file ON symbols(file_id);
 CREATE INDEX IF NOT EXISTS i_sym_parent ON symbols(parent_id); CREATE INDEX IF NOT EXISTS i_calls_file ON calls(file_id);
 CREATE INDEX IF NOT EXISTS i_obs_owner ON observations(owner_id,line);
@@ -1630,12 +1631,15 @@ def unlinked_by_language(db):
                                  "WHERE s.kind IN ('function','method')"):
         names[fam(lang)].add(name)
     linked = set(r[0] for r in db.execute("SELECT DISTINCT call_id FROM edges"))
+    external = set(r[0] for r in db.execute("SELECT call_id FROM external_calls"))
     out = {}
     for cid, name, lang in db.execute("SELECT c.id,c.name,f.lang FROM calls c JOIN files f ON f.id=c.file_id "
                                       "WHERE c.name!='' AND c.name!='<indirect>'"):
-        row = out.setdefault(lang, dict(linked=0, unlinked_project_names=0))
+        row = out.setdefault(lang, dict(linked=0, unlinked_project_names=0, external_receivers=0))
         if cid in linked:
             row['linked'] += 1
+        elif cid in external:
+            row['external_receivers'] += 1
         elif name in names[fam(lang)]:
             row['unlinked_project_names'] += 1
     for row in out.values():
@@ -1674,7 +1678,8 @@ def unlinked_same_name(db, sids, limit=20):
         family = [lang for (lang,) in db.execute("SELECT DISTINCT lang FROM files") if fam(lang) == fam(row[2])]
         marks = ",".join("?" * len(family))
         base = (f" FROM calls c JOIN files f ON f.id=c.file_id LEFT JOIN symbols o ON o.id=c.caller_id WHERE c.name=? "
-                f"AND f.lang IN ({marks}) AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.call_id=c.id)")
+                f"AND f.lang IN ({marks}) AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.call_id=c.id) "
+                f"AND NOT EXISTS (SELECT 1 FROM external_calls x WHERE x.call_id=c.id)")
         total += db.execute("SELECT COUNT(*)" + base, [row[0]] + family).fetchone()[0]
         out += [dict(file=path, line=line, caller=caller, name=row[0], receiver=receiver or '')
                 for path, line, caller, receiver in db.execute(
@@ -2221,6 +2226,8 @@ def resolve(db):
             db.close()
             raise
     db.execute("DELETE FROM edges")
+    db.execute("DELETE FROM external_calls")
+    external_calls = []
     syms = {}
     by_name = defaultdict(list)
     methods_of = defaultdict(dict)
@@ -2545,11 +2552,14 @@ def resolve(db):
         if langs[fid] == 'swift':
             out.extend((caller,target,cid,'high') for target in swift.targets(fid,caller,name,rname))
             continue
-        if langs[fid] == 'java':
-            out.extend((caller, target, cid, 'high') for target in java.targets(fid, caller, name, rname))
-            continue
-        if langs[fid] == 'dart':
-            out.extend((caller, target, cid, conf) for target, conf in dart.call_targets(fid, caller, name, rname, call_line))
+        if langs[fid] in ('java', 'dart'):
+            found = (java.call_targets(fid, caller, name, recv, rname, call_line) if langs[fid] == 'java'
+                     else dart.call_targets(fid, caller, name, rname, call_line))
+            out.extend((caller, target, cid, conf) for target, conf in found)
+            # A call on a value of a known external type (List, BuildContext...) is not a gap of the graph.
+            if not found and (java.external(fid, caller, name, recv, call_line) if langs[fid] == 'java'
+                              else dart.external(fid, caller, name, rname, call_line)):
+                external_calls.append((cid,))
             continue
         if langs[fid] == 'go':
             targets = go.targets(fid, caller, name, rname, recv.endswith('_generic')) if recv.startswith(('go_function','go_selector')) else []
@@ -2674,6 +2684,7 @@ def resolve(db):
         for t in targets:
             out.append((caller, t, cid, conf))
     db.executemany("INSERT INTO edges VALUES(?,?,?,?)", out)
+    db.executemany("INSERT OR IGNORE INTO external_calls VALUES(?)", external_calls)
     # HTTP request -> route handler: the only edges allowed across languages (method + path evidence, at most medium).
     http_edges = http_module()['link'](db)
     db.execute("UPDATE symbol_refs SET target_id=NULL")
@@ -2683,7 +2694,7 @@ def resolve(db):
         elif langs[fid] == 'swift':
             targets = swift.targets(fid,owner,name,receiver)
         elif langs[fid] == 'java':
-            targets = java.targets(fid, owner, name, receiver)
+            targets = java.targets(fid, owner, name, receiver, ref_line)
         elif langs[fid] == 'dart':
             targets = dart.targets(fid, owner, name, receiver, ref_line)
         elif langs[fid] == 'go':

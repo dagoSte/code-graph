@@ -121,13 +121,18 @@ def classify(rows, case):
     classes = {name for source in case['files'].values()
                for name in re.findall(r'\bclass\s+([A-Za-z_]\w*)', source)} if case['protocol'].endswith('-targets') else set()
     rows = [row for row in rows if not (row[5] in classes and row[3] == row[5] and (row[0],row[2],row[3],row[7]) not in locations)]
+    # The functions holding the observed sites print nothing themselves: a call to one of them (main -> drive) is not a target claim.
+    drivers = {(s[0],s[1]) for s in sites}
     found = sorted(tuple(row) for row in rows if row[6] != 'low'
                    and ((row[0],row[2],row[3],row[7]) in locations
-                        or (row[7] in observation['relations'] and row[4] in observation['target_files'])))
+                        or (row[7] in observation['relations'] and row[4] in observation['target_files'] and (row[4],row[5]) not in drivers)))
     expected = {tuple(target) for target in case['targets']}
-    wrong = [row for row in found if (row[4], row[5]) not in expected
-             or ((row[0],row[2],row[3],row[7]) in locations and (*row[:4],row[7]) not in sites)]
     matched = {(row[4],row[5]) for row in found if (*row[:4],row[7]) in sites}
+    # A medium edge is a candidate: beside the target that ran at the same site it is not a wrong claim.
+    answered = {(row[0],row[2],row[3],row[7]) for row in found if (*row[:4],row[7]) in sites and (row[4],row[5]) in expected}
+    wrong = [row for row in found if ((row[4], row[5]) not in expected
+             or ((row[0],row[2],row[3],row[7]) in locations and (*row[:4],row[7]) not in sites))
+             and not (row[6] == 'medium' and (row[0],row[2],row[3],row[7]) in answered)]
     missing = sorted(expected - matched)
     status = 'wrong' if wrong else 'abstention' if missing else 'ok'
     return {'status': status, 'found': found, 'wrong': wrong, 'missing': missing}

@@ -256,7 +256,7 @@ class Dart(unittest.TestCase):
                  'void setState(Function f) {}\n')
         self.index()
         # The declared type gives the abstract method (high); dispatch can reach the implementation (medium).
-        self.assertEqual(self.linked('Controller.viaField'),{('ProfileRepository.saveProfile','high'),('DriftRepo.saveProfile','medium')})
+        self.assertEqual(self.linked('Controller.viaField'),{('ProfileRepository.saveProfile','medium'),('DriftRepo.saveProfile','medium')})
         self.assertEqual(self.linked('Controller.viaThis'),self.linked('Controller.viaField'))
         self.assertEqual(self.linked('Controller.viaLocal'),{('Base.hello','high'),('Audit.audit','high'),('DriftRepo.DriftRepo','high')})
         self.assertEqual(self.linked('Controller.own'),{('Controller.toggle','high')})
@@ -358,6 +358,21 @@ class Dart(unittest.TestCase):
                  '  for (final i in items()) {} }\n')
         self.index()
         self.assertEqual(self.linked('use'),{('L.of','high'),('L.hi','high'),('Repo.run','high'),('items','high')})
+
+    def test_calls_on_external_types_are_not_reported_as_gaps(self):
+        self.put('lib/a.dart',"import 'package:flutter/material.dart';\n"
+                 "class Repo { void save() {} void add(int x) {} }\n"
+                 "class Page extends StatelessWidget {\n"
+                 "  Widget build(BuildContext context) { Theme.of(context); final names = <int>[]; return Text(''); }\n"
+                 "  void use(List<int> xs, Repo repo, dynamic any) { xs.add(1); repo.add(1); any.save(); }\n"
+                 "}\n")
+        self.index()
+        with contextlib.closing(sqlite3.connect(self.root/'.code-graph/graph.db')) as db:
+            external=dict(db.execute("SELECT c.recv_name,c.name FROM external_calls x JOIN calls c ON c.id=x.call_id").fetchall())
+            coverage=cg.unlinked_by_language(db)['dart']
+        self.assertEqual(external.get('xs'),'add');self.assertEqual(external.get('Theme'),'of')
+        self.assertNotIn('repo',external);self.assertNotIn('any',external)
+        self.assertEqual(coverage['unlinked_project_names'],1)   # any.save(): dynamic stays a gap
 
     def test_unlinked_calls_are_reported_by_index_and_impact(self):
         self.put('a.dart','class Repo { void save() {} }\n'

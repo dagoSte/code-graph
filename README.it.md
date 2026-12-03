@@ -433,14 +433,34 @@ Ogni linguaggio ha un contratto scritto: cosa viene risolto e dove l’analisi s
 | JavaScript / TypeScript | Moduli ES e CommonJS, barrel, path di `tsconfig`, pacchetti workspace, componenti JSX | [LANGUAGES](docs/LANGUAGES.md) |
 | PHP | Namespace, import di funzioni e classi, callback, hook WordPress | [LANGUAGES](docs/LANGUAGES.md) |
 | Go | Chiamate fra package e import, ricevitori concreti espliciti; interfacce e varianti di build si astengono | [GO](docs/GO.md) |
-| Dart | Librerie, part, export, import `package:` locali; chiamate su oggetti tipati, costruttori, `widget` di Flutter, provider Riverpod; 98,6% delle chiamate di un’app, misurato con l’analizzatore Dart | [DART](docs/DART.md) |
-| Java | Sottoinsieme dichiarato static/private/final; overload e dispatch virtuale si astengono | [JAVA](docs/JAVA.md) |
+| Dart | Librerie, part, export, import `package:` locali; chiamate su oggetti tipati, costruttori, `widget` di Flutter, provider Riverpod | [DART](docs/DART.md) |
+| Java | Package, import e moduli (i test raggiungono il codice principale); chiamate su oggetti tipati, ereditarietà, overload con le tre fasi di Java, generici, override come medium | [JAVA](docs/JAVA.md) |
 | Swift | Sottoinsieme private/static nel file; overload e import si astengono | [SWIFT](docs/SWIFT.md) |
 | SQLite SQL | Tabelle, viste e query con osservazioni di lettura/scrittura, separate dalle chiamate | [SQL](docs/SQL.md) |
+
+### Fin dove arrivano i collegamenti
+
+Un arco collega una chiamata alla definizione che raggiunge. Dove c'era un compilatore, gli archi
+sono stati confrontati, chiamata per chiamata e su progetti reali, con ciò che collega il compilatore stesso:
+
+| Linguaggio | Misurato su | Chiamate trovate | Trovate con `high` | Archi `high` sbagliati | Cosa resta scollegato |
+|---|---|---:|---:|---:|---|
+| Java | Apache Commons Lang, 656 file, contro `javac` | 99,0% | 87,3% | 0 su 38.706 | parametri di lambda senza tipo, risultati generici dedotti dal contesto, riflessione |
+| Java | jsoup, 216 file, contro `javac` | 99,1% | 87,9% | 0 su 19.904 | come sopra |
+| Dart | un'app Flutter con Riverpod e Drift, 201 file, contro l'analizzatore Dart | 98,6% | 83,0% | 0 su 2.390 | inferenza dei generici (`List<T>.where((r) => r.x())`), `dynamic` |
+| Dart | il framework Flutter, 2.900 file | 68,8% | 65,9% | 0 su 140.021 | 480 file con le scorciatoie col punto (`.circular(8)`) che il parser non legge, generici |
+| Python, JS/TS, PHP, Go, Swift | non ancora confrontati con un compilatore | — | — | — | vedi i contratti; `cg stats` conta le chiamate scollegate |
+
+Come leggere un arco:
+
+- **`high`**: l'unica definizione che la chiamata può raggiungere nel progetto (il metodo che collega il compilatore, senza override nel progetto).
+- **`medium`**: uno di più candidati, tutti elencati: gli override di un metodo (a runtime decide l'oggetto), gli overload quando il tipo di un argomento è ignoto, un tipo trovato in un altro modulo.
+- **scollegata**: l'analisi non ha potuto stabilirlo. `cg index` e `cg stats` contano, per linguaggio, le chiamate che usano il nome di una funzione del progetto ma non hanno archi; `impact` e `callers` le elencano per file e riga. Le chiamate su valori di un tipo esterno (`List`, `BuildContext`, `String`) sono contate a parte come esterne: escono dal progetto.
 
 <a id="limits"></a>
 ## Limiti
 
+- **La copertura dipende dal linguaggio.** Java e Dart sono misurati contro i loro compilatori (tabella sopra); gli altri linguaggi hanno contratti scritti ma non ancora questa misura. Ogni indicizzazione dice quante chiamate sono rimaste scollegate.
 - **Una guida, non una prova.** Le confidenze `high`, `medium` e `low` descrivono come è stata risolta una chiamata, non che venga eseguita. Dispatch dinamico, reflection, dependency injection e route registrate come stringhe possono lasciare archi mancanti o errati.
 - **Lessicale, non semantica.** La ricerca usa le parole che scrivi, le loro radici e un piccolo elenco di sinonimi comuni di programmazione; non traduce una domanda e non usa embedding. Chiedi all’agente di riformulare la richiesta in termini di codice: la [guida alla ricerca per agenti](docs/AGENT_SEARCH.md) lo fa.
 - **I collegamenti HTTP sono abbinati, non risolti.** Richiesta e route vengono collegate per metodo e percorso: `medium` se il percorso è identico, `low` se combacia solo la parte finale (URL base o prefisso di montaggio sconosciuti). Le richieste fatte con un tuo wrapper (`api(path)`), gli URL costruiti lontano dalla chiamata, lo smistamento scritto a mano e le route in repository separati non vengono collegati.

@@ -433,14 +433,34 @@ Each language has a written contract: what is resolved, and where the analysis d
 | JavaScript / TypeScript | ES and CommonJS modules, barrels, `tsconfig` paths, workspace packages, JSX components | [LANGUAGES](docs/LANGUAGES.md) |
 | PHP | Namespaces, function and class imports, callbacks, WordPress hooks | [LANGUAGES](docs/LANGUAGES.md) |
 | Go | Package/import calls and explicit concrete receivers; interfaces and build variants abstain | [GO](docs/GO.md) |
-| Dart | Libraries, parts, exports, local `package:` imports; calls on typed objects, constructors, Flutter `widget`, Riverpod providers; 98.6% of an app's calls, measured against the Dart analyzer | [DART](docs/DART.md) |
-| Java | Declared static/private/final subset; overloads and virtual dispatch abstain | [JAVA](docs/JAVA.md) |
+| Dart | Libraries, parts, exports, local `package:` imports; calls on typed objects, constructors, Flutter `widget`, Riverpod providers | [DART](docs/DART.md) |
+| Java | Packages, imports and modules (tests reach main code); calls on typed objects, inheritance, overloads with Java's three phases, generics, overrides as medium | [JAVA](docs/JAVA.md) |
 | Swift | File-local private/static subset; overloads and imports abstain | [SWIFT](docs/SWIFT.md) |
 | SQLite SQL | Tables, views and queries with read/write observations, separate from calls | [SQL](docs/SQL.md) |
+
+### How far call linking goes
+
+An edge links a call to the definition it reaches. Where a compiler was available, the edges
+were compared with what the compiler itself binds, call by call, on real projects:
+
+| Language | Measured on | Calls found | Found with `high` | Wrong `high` edges | What stays unlinked |
+|---|---|---:|---:|---:|---|
+| Java | Apache Commons Lang, 656 files, against `javac` | 99.0% | 87.3% | 0 of 38,706 | untyped lambda parameters, generic results inferred from the call's target, reflection |
+| Java | jsoup, 216 files, against `javac` | 99.1% | 87.9% | 0 of 19,904 | as above |
+| Dart | a Flutter app with Riverpod and Drift, 201 files, against the Dart analyzer | 98.6% | 83.0% | 0 of 2,390 | generic inference (`List<T>.where((r) => r.x())`), `dynamic` |
+| Dart | the Flutter framework, 2,900 files | 68.8% | 65.9% | 0 of 140,021 | 480 files with dot shorthands (`.circular(8)`) the parser cannot read, generics |
+| Python, JS/TS, PHP, Go, Swift | not yet compared with a compiler | — | — | — | see each contract; `cg stats` counts the unlinked calls |
+
+How to read an edge:
+
+- **`high`**: the one definition the call can reach in this project (the method the compiler binds, with no override in the project).
+- **`medium`**: one of several candidates, all listed: overrides of a method (the object decides at run time), overloads when an argument type is unknown, a type found in another module.
+- **unlinked**: the analysis could not tell. `cg index` and `cg stats` count, per language, the calls that use the name of a project function but have no edge; `impact` and `callers` list them by file and line. Calls on values of an outside type (`List`, `BuildContext`, `String`) are counted apart as external: they leave the project.
 
 <a id="limits"></a>
 ## Limits
 
+- **Coverage differs by language.** Java and Dart are measured against their compilers (table above); the other languages have written contracts but no such measurement yet. Every index states how many calls stayed unlinked.
 - **A guide, not a proof.** Confidence `high`, `medium` and `low` describe how a call was resolved, not that it runs. Dynamic dispatch, reflection, dependency injection and string-registered routes can leave edges missing or wrong.
 - **Lexical, not semantic.** Search matches the words you use, their roots and a small list of common programming synonyms; it does not translate a question or use embeddings. Ask the agent to reformulate a request into code terms — the [agent search guide](docs/AGENT_SEARCH.md) does this.
 - **HTTP links are matched, not resolved.** A request and a route are linked by method and path: `medium` for an exact path, `low` when only the end of the path matches (unknown base URL or mount prefix). Requests sent through your own wrapper (`api(path)`), URLs built far from the call, hand-written dispatch and routes in separate repositories are not linked.

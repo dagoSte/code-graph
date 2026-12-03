@@ -494,7 +494,7 @@
         ]
       },
       "baseline": {
-        "status": "abstention"
+        "status": "ok"
       },
       "protocol": "java-targets",
       "source_sha256": "488f0d81c3bff73fdb27c2c6bcfd7709396e9e67073eb51f95405fc14ba3646e",
@@ -515,7 +515,7 @@
           "isolated-classpath-and-sourcepath"
         ]
       },
-      "evidence_sha256": "cef96326f834dbd972d2f38621bfce3e37c06761fe97522d1c8903e2d0c8cd6a"
+      "evidence_sha256": "31b22ba7c20491a7720c1e292790e156437296634ac5305650e2eecbd9be4b26"
     },
     {
       "id": "java/virtual_abstention",
@@ -555,7 +555,7 @@
         ]
       },
       "baseline": {
-        "status": "abstention"
+        "status": "ok"
       },
       "protocol": "java-targets",
       "source_sha256": "ef951217882b220bbcdb1119a1de5aff1d62879e2a2cf6616a7c3e8e6b0b7386",
@@ -576,7 +576,7 @@
           "isolated-classpath-and-sourcepath"
         ]
       },
-      "evidence_sha256": "7d65d09a015945adddbe7256f3d946d5e4d890720bdd0f4deff165a99bfe06fd"
+      "evidence_sha256": "51cdae85fa9653febb32d7fe86ff266efe338e80893f2c4cb1e5e7ffbee11089"
     }
   ]
 }
