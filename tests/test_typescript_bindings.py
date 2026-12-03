@@ -61,5 +61,24 @@ class PythonBases(TypeScriptBindings):
         self.assertEqual({b for a, b, c in edges if a == 'Fake.__init__'}, {'Mock.__init__'})   # re-exported by the package
 
 
+class ReturnTypes(TypeScriptBindings):
+    def test_values_returned_by_calls_keep_their_declared_class(self):
+        edges = self.index({'app/text.py': 'class Text:\n    def join(self, parts) -> "Text":\n        return self\n'
+                            '    def plain(self) -> str:\n        return ""\n'
+                            '    @classmethod\n    def parse(cls, raw) -> "Text":\n        return cls()\n',
+                            'app/use.py': 'from app.text import Text\nclass Box:\n    def __enter__(self) -> "Box":\n        return self\n'
+                            '    def close(self) -> None:\n        pass\n'
+                            'def make() -> Text:\n    return Text()\n'
+                            'def run():\n    t = Text().join([])\n    t.plain()\n    Text.parse("x").plain()\n    make().plain()\n'
+                            '    with Box() as box:\n        box.close()\n',
+                            'web/repo.ts': 'export class Repo { load(): Item { return new Item() } }\nexport class Item { save() {} }\n'
+                            'export function open(): Repo { return new Repo() }\n',
+                            'web/app.ts': "import { open } from './repo'\nexport async function main() { const item = open().load(); item.save() }\n"})
+        self.assertEqual({(b, c) for a, b, c in edges if a == 'run'},
+                         {('Text.join', 'high'), ('Text.plain', 'high'), ('Text.parse', 'high'), ('make', 'high'), ('Box.close', 'high'), ('Text', 'high'), ('Box', 'high')})
+        self.assertIn(('main', 'Item.save', 'high'), edges)
+        self.assertIn(('main', 'Repo.load', 'high'), edges)
+
+
 if __name__ == '__main__':
     unittest.main()

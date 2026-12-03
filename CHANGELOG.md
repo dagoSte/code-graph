@@ -36,8 +36,11 @@ reviewed before the first commit; Git history starts with 1.1.1.
   function of that name; a TypeScript field keeps its declared type when the constructor assigns it.
   hono: 30 wrong high edges and 251 on outside calls before, none after; 70.2% of its calls found,
   70.0% with high confidence; zod's builder chains 19.0%.
-- **Python measured against mypy.** On rich and httpx (with tests) code-graph finds 88.5% and
-  71.4% of the calls mypy binds to project code, with no wrong high-confidence edge. A dotted base
+- **Python measured against mypy; returned values keep their class.** A call's result is typed by
+  the callee's declared return type (`-> Text`, `-> Self`, `Optional[X]`, `: Promise<X>`), through
+  chains (`Text("").join(...).plain()`), class methods (`Color.parse(...)`) and `with X() as x`, in
+  Python and TypeScript. On rich and httpx (with tests) code-graph finds 94.6% and 73.0% of the calls
+  mypy binds to project code (88.5% and 71.4% before), hono 71.9%, with no wrong high-confidence edge. A dotted base
   class (`urllib.request.Request`) is resolved through its module: it no longer names a project
   class that merely shares the last segment; a project package's re-export still does.
 - **Overridden methods are medium, in Java and Dart.** When project subtypes override the
@@ -46,7 +49,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Calls on outside types are counted apart.** A Java or Dart call on a `List`, a
   `BuildContext`, a `String` or another type the project does not declare is recorded as
   external; `cg stats` (`external_receivers`) and the index warning no longer count it as a
-  gap. Index format 1.6.7: existing indexes are rebuilt.
+  gap. Index format 1.6.8: existing indexes are rebuilt.
 - **Dart files with dot shorthands and null-aware elements are read.** `.circular(8)`,
   `const .all(8)`, `return .idle` (Dart 3.10) and `[?a, ?b]` (Dart 3.8) are hidden from the
   pinned grammar with every byte in place, so the rest of the file resolves; the shorthand

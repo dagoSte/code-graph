@@ -399,7 +399,7 @@ def handle_call(extractor, n, func, cls):
         elif obj.type == "identifier" and o[:1].isupper() and not extractor.is_shadowed(o, func):
             extractor.add_call(n, func, attr, "class", o)
         else:
-            ty = extractor.type_of(obj, func, cls)
+            ty = extractor.type_of(obj, func, cls) or extractor.spec_of(obj, func, cls)
             if ty and ty.startswith("__builtin__:"):
                 extractor.add_call(n, func, attr, "builtin", ty.split(":", 1)[1])
             elif ty:

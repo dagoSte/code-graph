@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.6.7"
+INDEX_VERSION = "1.6.8"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -239,6 +239,15 @@ class Extractor:
                 else:
                     new_func = sidx
                     self.param_types(n, sidx, cls)
+                    if self.f in ("python", "js"):
+                        returns = n.child_by_field_name("return_type")
+                        if returns is None and n.type in ("variable_declarator", "public_field_definition", "field_definition"):
+                            value = n.child_by_field_name("value")
+                            returns = value.child_by_field_name("return_type") if value is not None else None
+                        written = txt(returns).lstrip(":").strip() if returns is not None else ""
+                        if written:
+                            self.observations.append(dict(owner=sidx, kind="ret", callee=written[:160], line=n.start_point[0] + 1,
+                                                          value="", value_kind="return_type"))
             elif t in self.call_types():
                 self.handle_call(n, func, cls)
             if t in ("assignment_expression", "assignment", "variable_declarator", "property_declaration",
@@ -251,6 +260,14 @@ class Extractor:
             elif self.f == "python" and t in ("for_statement", "with_item", "except_clause", "except_group_clause",
                                               "named_expression", "case_clause"):
                 self.shadow_targets(n, func)
+                value = n.child_by_field_name("value") if t == "with_item" else None
+                if value is not None and value.type == "as_pattern":
+                    target = value.child_by_field_name("alias")
+                    source = next((c for c in value.named_children if c.type != "as_pattern_target"), None)
+                    alias = next((c for c in target.named_children), None) if target is not None else None
+                    spec = self.spec_of(source, func, cls)
+                    if alias is not None and alias.type == "identifier" and spec:
+                        self.vtypes[func][txt(alias)] = spec   # with Client() as client: the managed object
             if self.js_modules is not None and (t in JsModuleFacts.NODES or new_scope != scope):
                 self.js_modules.visit(n, scope, func, new_scope)
             for c in reversed(n.children):
@@ -1207,6 +1224,8 @@ class Extractor:
                 ty = self.vtypes.get(func, {}).get(txt(right))  # self.repo = repo keeps the parameter's annotation
         if left is None:
             return
+        if not ty and self.f in ("python", "js") and right is not None and right.type in ("call", "call_expression", "await", "await_expression"):
+            ty = self.spec_of(right, func, cls)   # x = Text(""), x = repo.load(): typed by what the call returns
         lt = left.type
         if lt in ("variable_name", "identifier"):
             var = txt(left).lstrip("$")
@@ -1224,6 +1243,44 @@ class Extractor:
                     self.ctypes[cls][txt(attr)] = ty
                 elif self.f != "js":   # a TypeScript field keeps its declared type whatever is assigned
                     self.ctypes[cls].pop(txt(attr), None)
+
+    def spec_of(self, node, func, cls, depth=0):
+        """The type an expression has, for Python and JS/TS: a known type name, or `ret:<callee>` for the value a
+        call returns (`ret:Text`, `ret:Console#export_text`), followed at resolve time through declared return types."""
+        if node is None or depth > 6 or self.f not in ("python", "js"):
+            return None
+        t = node.type
+        if t in ("parenthesized_expression", "await", "await_expression", "non_null_expression"):
+            inner = next((c for c in node.named_children if c.type != "comment"), None)
+            return self.spec_of(inner, func, cls, depth + 1)
+        if t in ("identifier", "this") or (t == "identifier" and txt(node) in ("self", "cls")):
+            if (txt(node) in ("self", "this") or (self.f == "python" and txt(node) == self.self_receivers.get(func))) and cls is not None:
+                return self.syms[cls]["name"]
+            found = self.type_of(node, func, cls)
+            return found if found and not found.startswith("__builtin__:") else None
+        if t in ("attribute", "member_expression"):
+            found = self.type_of(node, func, cls)
+            return found if found and not found.startswith("__builtin__:") else None
+        if t == "new_expression":
+            return self.new_type(node)
+        if t in ("call", "call_expression"):
+            fn = node.child_by_field_name("function")
+            if fn is None:
+                return None
+            if fn.type == "identifier":
+                name = txt(fn)
+                return "ret:" + name if name not in ("super", "require", "import") else None
+            if fn.type in ("attribute", "member_expression"):
+                obj = fn.child_by_field_name("object")
+                attr = fn.child_by_field_name("attribute") or fn.child_by_field_name("property")
+                if obj is None or attr is None:
+                    return None
+                if obj.type == "identifier" and txt(obj)[:1].isupper() and not self.is_shadowed(txt(obj), func):
+                    receiver = txt(obj)   # Color.parse(...): a class
+                else:
+                    receiver = self.spec_of(obj, func, cls, depth + 1)
+                return "ret:" + receiver + "#" + txt(attr) if receiver else None
+        return None
 
     def type_of(self, obj, func, cls):
         if obj is None:
@@ -2405,6 +2462,61 @@ def resolve(db):
         return hit
 
     file_modules = {data[0]: sid for sid, data in syms.items() if data[2] == "module"}
+    returns = dict(db.execute("SELECT owner_id,callee FROM observations WHERE kind='ret'"))
+    spec_memo = {}
+
+    def returned_class(sid, owner_class):
+        """The project class a function or method declares it returns: `-> Text`, `: Promise<Repo>`, `-> Self`."""
+        text = returns.get(sid, '').strip().strip('"\'')
+        for wrapper in (r"^(?:typing\.)?Optional\[(.+)\]$", r"^Promise<(.+)>$", r"^(?:typing\.)?Awaitable\[(.+)\]$",
+                        r"^(?:typing\.)?Coroutine\[.*,\s*(.+)\]$"):
+            match = re.match(wrapper, text)
+            if match:
+                text = match.group(1).strip()
+        parts = [p.strip() for p in re.split(r"\|", text) if p.strip() not in ("None", "null", "undefined")]
+        if len(parts) != 1:
+            return None
+        text = parts[0].strip('"\'')
+        if not re.fullmatch(r"[A-Za-z_][\w.]*", text):
+            return None   # generics, unions, tuples: not followed
+        if text in ("Self", "typing.Self", "this") or (owner_class is not None and text == syms[owner_class][1]):
+            return owner_class
+        ks, _ = class_targets(file_of[sid], text)
+        return ks[0] if len(ks) == 1 else None
+
+    def spec_class(fid, spec, depth=0):
+        """The project class an extraction spec names: a type name, or `ret:F`, `ret:<spec>#method`."""
+        key = (fid, spec)
+        if key in spec_memo:
+            return spec_memo[key]
+        spec_memo[key] = None
+        found = None
+        if depth > 8:
+            return None
+        if not spec.startswith("ret:"):
+            ks, _ = class_targets(fid, spec)
+            found = ks[0] if len(ks) == 1 else None
+        else:
+            body = spec[4:]
+            receiver, hash_, method = body.rpartition("#")
+            if hash_:
+                owner = spec_class(fid, receiver, depth + 1)
+                methods = find_method(owner, method) if owner is not None else []
+                if len(methods) == 1:
+                    found = returned_class(methods[0], owner)
+            else:
+                ks, _ = class_targets(fid, body)
+                if len(ks) == 1:
+                    found = ks[0]   # Text(""): an instance of the class
+                else:
+                    binding = bindings.get((fid, body))
+                    pool = [c for c in by_name.get(binding[0] if binding else body, []) if syms[c][2] == "function"
+                            and fam(langs[file_of[c]]) == fam(langs[fid]) and syms[syms[c][3]][2] == "module"]
+                    pool = import_match(fid, pool, binding[0], binding[1]) if binding else [c for c in pool if file_of[c] == fid]
+                    if len(pool) == 1:
+                        found = returned_class(pool[0], None)
+        spec_memo[key] = found
+        return found
 
     def class_targets(fid, raw):
         """-> (lista classi, confidenza). Lista vuota = esterna al progetto."""
@@ -2735,7 +2847,11 @@ def resolve(db):
             targets = [(find_method(t, "__init__") or [t])[0] if syms[t][2] == "class" and paths[file_of[t]].endswith(".py")
                        else t for t in targets]
         elif recv == "typed":
-            ks, conf = class_targets(fid, rname)
+            if rname.startswith("ret:"):
+                owner = spec_class(fid, rname)
+                ks, conf = ([owner], "high") if owner is not None else ([], "high")
+            else:
+                ks, conf = class_targets(fid, rname)
             for k in ks:
                 if (k, name) in js_fields and not methods_of.get(k, {}).get(name):
                     continue   # the class's own field shadows the interface method of that name

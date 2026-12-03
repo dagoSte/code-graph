@@ -1400,7 +1400,7 @@ def handle_call(extractor, n, func, cls):
             extractor.add_call(n, func, prop, "class", o)
             extractor.calls[-1]["js_receiver"] = js_name(obj)
         else:
-            ty = extractor.type_of(obj, func, cls)
+            ty = extractor.type_of(obj, func, cls) or extractor.spec_of(obj, func, cls)
             extractor.add_call(n, func, prop, "typed" if ty else "obj", ty or last_seg(o))
             if obj.type == "identifier" and not ty:
                 extractor.calls[-1]["js_receiver"] = js_name(obj)
