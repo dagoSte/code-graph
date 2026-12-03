@@ -849,7 +849,9 @@ class SwiftFiles:
                 if name in STDLIB_NAMES:return [],False,None   # abs, min, print: the standard library overloads them
                 chosen=self.choose(same,names,trailing)
                 mine=module_of(self.paths[fid])
-                blocked=any(info.get('excluded') and module_of(self.paths[other])==mine for other,info in self.files.items())
+                if 'excluded_modules' not in self.__dict__:   # modules with an unreadable file, computed once
+                    self.excluded_modules={module_of(self.paths[other]) for other,info in self.files.items() if info.get('excluded')}
+                blocked=mine in self.excluded_modules
                 return chosen,len(chosen)==1 and not blocked,None
             kind=self.type_named(name,fid,owner)
             if kind is not None:return self.initializers(kind,names,trailing),True,kind
