@@ -29,7 +29,7 @@ order total instead of the amount actually paid:
 <!-- cg: review --base HEAD | edit=partial-refund -->
 ```text
 $ cg review --base HEAD
-Baseline: available · 57c0191d3c5edb25e32aa698d1cc73efa1e0be5f
+Baseline: available · c7f8ac83a3cccc29887cc39a092be00ff4e3b97d
 Changed definitions listed: 1
   shop/orders.py:17-25 cancel_order · def cancel_order(order):
 Findings: new 0 · persistent 0 · resolved 0 · uncompared 0

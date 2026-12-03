@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.6.8"
+INDEX_VERSION = "1.6.9"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -106,6 +106,7 @@ class Extractor:
         self.py = python_catalog(self.catalog)
         self.root_node, self.name_sites, self.rebinds_freely = None, {}, None  # Python decorators: python_sites()
         self.module_writes = {}
+        self.declared_fields = set()   # (class, property) with a written type
         self.scoped_names = {}
         self.scoped_call_depth = 0
         self.syms, self.calls, self.imports, self.bases = [], [], [], []
@@ -323,6 +324,8 @@ class Extractor:
                 continue
             var = txt(nm).lstrip("$")
             self.vtypes[sidx][var] = t
+            if self.f == "php":
+                self.declared_fields.add((sidx, "$" + var))   # a typed parameter keeps its declared type in the body
             if c.type == "property_promotion_parameter" and cls is not None:
                 self.ctypes[cls][var] = t
             if self.f == "js" and cls is not None and any(x.type == "accessibility_modifier" for x in c.children):
@@ -1196,11 +1199,15 @@ class Extractor:
             if ty and cls is not None:
                 for el in n.named_children:
                     if el.type == "property_element":
-                        self.ctypes[cls][txt(el.child_by_field_name("name") or el.named_children[0]).lstrip("$")] = ty
+                        field = txt(el.child_by_field_name("name") or el.named_children[0]).lstrip("$")
+                        self.ctypes[cls][field] = ty
+                        self.declared_fields.add((cls, field))
             return
         if t == "public_field_definition":
             ty = self.clean_type(txt(n.child_by_field_name("type")))
             nm = n.child_by_field_name("name")
+            if ty and cls is not None and nm is not None:
+                self.declared_fields.add((cls, txt(nm)))
             if cls is not None and nm is not None and self.f == "js":
                 # A class field holding a function (`match = match`): a call of that name is not a method's.
                 self.observations.append(dict(owner=cls, kind='js.field', callee=txt(nm)[:160], line=n.start_point[0] + 1,
@@ -1231,6 +1238,8 @@ class Extractor:
             var = txt(left).lstrip("$")
             if self.f == "python":
                 self.shadowed[func].add(var)
+            if (func, "$" + var) in self.declared_fields:
+                return   # PHP: `?Interface $d` reassigned in one branch is still declared Interface in the others
             if ty:
                 self.vtypes[func][var] = ty
             else:
@@ -1239,7 +1248,9 @@ class Extractor:
             obj = left.child_by_field_name("object")
             attr = left.child_by_field_name("name") or left.child_by_field_name("attribute") or left.child_by_field_name("property")
             if obj is not None and attr is not None and txt(obj) in ("$this", "self", "this"):
-                if ty:
+                if (cls, txt(attr)) in self.declared_fields:
+                    pass   # a declared property type (PHP 7.4+, TypeScript) wins over the value assigned to it
+                elif ty:
                     self.ctypes[cls][txt(attr)] = ty
                 elif self.f != "js":   # a TypeScript field keeps its declared type whatever is assigned
                     self.ctypes[cls].pop(txt(attr), None)

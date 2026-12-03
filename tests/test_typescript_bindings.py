@@ -1,4 +1,4 @@
-"""TypeScript and Python bindings that must not be certain when the compiler or type checker would bind elsewhere."""
+"""TypeScript, Python and PHP bindings that must not be certain when the compiler or type checker would bind elsewhere."""
 import argparse
 import contextlib
 import importlib.util
@@ -78,6 +78,21 @@ class ReturnTypes(TypeScriptBindings):
                          {('Text.join', 'high'), ('Text.plain', 'high'), ('Text.parse', 'high'), ('make', 'high'), ('Box.close', 'high'), ('Text', 'high'), ('Box', 'high')})
         self.assertIn(('main', 'Item.save', 'high'), edges)
         self.assertIn(('main', 'Repo.load', 'high'), edges)
+
+
+class PhpDeclaredTypes(TypeScriptBindings):
+    def test_a_declared_parameter_or_property_type_wins_over_an_assigned_value(self):
+        edges = self.index({'src/D.php': '<?php\ninterface Dispatch { public function seed(): void; }\n'
+                            'class Impl implements Dispatch { public function seed(): void {} }\n'
+                            'class Other implements Dispatch { public function seed(): void {} }\n'
+                            'class App {\n  protected Dispatch $d;\n'
+                            '  public function __construct(?Dispatch $given = null) {\n'
+                            '    if (!$given) { $given = new Impl(); } else { $given->seed(); }\n'
+                            '    $this->d = new Impl();\n  }\n'
+                            '  public function run(): void { $this->d->seed(); }\n}\n'})
+        for caller in ('App.__construct', 'App.run'):
+            self.assertEqual({(b, c) for a, b, c in edges if a == caller and b.endswith('seed')},
+                             {('Dispatch.seed', 'medium'), ('Impl.seed', 'medium'), ('Other.seed', 'medium')}, caller)
 
 
 if __name__ == '__main__':
