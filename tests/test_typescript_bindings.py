@@ -159,6 +159,25 @@ class SchemaBuilders(TypeScriptBindings):
         self.assertIn(('Schema.parse', 'high'), run)    # min() returns this.check(), declared Str: parse is inherited
         self.assertIn(('Str.later', 'high'), run)
 
+    def test_members_of_imported_namespaces_and_split_chains(self):
+        files = dict(self.FILES)
+        files.update({'src/helpers.ts': 'export namespace util {\n  export const assertEqual = (a: number) => a\n}\n'
+                                        'export const assertEqual = (a: string) => a\n',
+                      'src/external.ts': 'export * from "./types";\n',
+                      'src/root.ts': 'import * as z from "./external";\nexport { z };\n',
+                      'src/check.ts': 'import { util } from "./helpers";\nimport { z } from "./root";\n'
+                                      'export function check() {\n  util.assertEqual(1);\n  z\n    .string()\n    .min(1);\n}\n'})
+        edges = self.index(files)
+        found = {(b, c) for a, b, c in edges if a == 'check'}
+        self.assertTrue({('Str.create', 'high'), ('Str.min', 'high')} <= found, found)
+        with contextlib.closing(cg.connect(str(self.root))) as db:
+            target = db.execute("SELECT s.line FROM edges e JOIN symbols s ON s.id=e.callee_id JOIN calls c ON c.id=e.call_id "
+                                "JOIN files f ON f.id=c.file_id WHERE f.path='src/check.ts' AND c.name='assertEqual'").fetchall()
+            lines = dict(db.execute("SELECT c.name,c.line FROM calls c JOIN files f ON f.id=c.file_id "
+                                    "WHERE f.path='src/check.ts' AND c.name IN ('string','min')"))
+        self.assertEqual(target, [(2,)])   # the namespace's assertEqual, not the module's own homonym
+        self.assertEqual(lines, {'string': 6, 'min': 7})
+
     def test_function_under_a_type_assertion_is_a_function(self):
         # the grammar reads some generic arrows (`= <T>(x: T) => x`) the same way: a type assertion around the function
         edges = self.index({'src/hooks.ts': "import { update } from './render'\n"

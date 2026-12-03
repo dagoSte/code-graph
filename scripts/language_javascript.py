@@ -1091,6 +1091,15 @@ class JsModules:
             return
         self.aliases = {(fid, name): tuple(json.loads(value)) for fid, name, value in db.execute(
             "SELECT file_id,callee,value FROM observations WHERE kind='js.alias'") if fid in self.paths}
+        self.namespaces = defaultdict(list)   # (file, name) -> [(first line, last line)] of `namespace name { }`
+        for fid, name, value in db.execute("SELECT file_id,callee,value FROM observations WHERE kind='ts.namespace'"):
+            self.namespaces[fid, name].append(tuple(json.loads(value)))
+        self.namespace_imports = {}   # (file, local) -> specifier of `import * as local from spec`
+        for fid, name, value in db.execute("SELECT file_id,callee,value FROM observations WHERE kind='js.class_import'"):
+            kind, spec = json.loads(value)
+            if kind == "ns":
+                self.namespace_imports[fid, name] = spec
+        self.symbol_lines = dict(db.execute("SELECT id,line FROM symbols"))
         for fid, path in self.paths.items():
             self.stems[os.path.splitext(path)[0]].append(fid)
         row = db.execute("SELECT v FROM meta WHERE k='js_modules'").fetchone()
@@ -1211,6 +1220,35 @@ class JsModules:
     def pool(self, name, kinds):
         return [s for s in self.by_name.get(name, []) if self.syms[s][0] in self.paths and self.syms[s][2] in kinds
                 and self.module_level(s)]
+
+    def namespace_member(self, fid, local, name):
+        """util.assertEqual() with `import { util } from './util'`: util is a namespace (`namespace util { }`) or a
+        module imported as one and re-exported (`import * as z from './external'; export { z }`)."""
+        binding = self.bindings.get((fid, local))
+        if not binding or not getattr(self, "namespaces", None) and not getattr(self, "namespace_imports", None):
+            return [], None
+        original, module = binding
+        return self.namespace_in(self.files(fid, module), original, name, 0)
+
+    def namespace_in(self, files, original, name, depth):
+        if depth > 4:
+            return [], None
+        for owner in files:
+            spans = self.namespaces.get((owner, original))
+            if spans:
+                found = [s for s in self.by_name.get(name, ()) if self.syms[s][0] == owner and self.syms[s][2] in ("function", "class")
+                         and any(a <= self.symbol_lines.get(s, 0) <= b for a, b in spans) and self.module_level(s)]
+                return (found[:1], "high") if len(found) == 1 else (found[:3], "medium" if found else None)
+            spec = self.namespace_imports.get((owner, original))
+            if spec is not None:
+                return self.module_call(owner, name, "ns:" + spec)
+            for module, row_original, alias in self.reexports.get(owner, ()):
+                if module and (alias == original or (row_original == "*" and alias == "*")):
+                    found = self.namespace_in(self.files(owner, module), original if row_original == "*" else row_original,
+                                              name, depth + 1)
+                    if found[0]:
+                        return found
+        return [], None
 
     def aliased(self, fid, name):
         """const stringType = ZodString.create in file fid: the static member of the file's own class."""
@@ -1437,6 +1475,11 @@ def handle_call(extractor, n, func, cls):
             extractor.add_call(n, func, prop, "typed" if ty else "obj", ty or last_seg(o))
             if obj.type == "identifier" and not ty:
                 extractor.calls[-1]["js_receiver"] = js_name(obj)
+        name_node = fn.child_by_field_name("property")
+        if name_node is not None and extractor.calls and extractor.calls[-1]["name"] == prop \
+                and name_node.start_point[0] != n.start_point[0]:
+            # a chain split over lines (`z\n  .object()`): the call sits where its method name is written
+            extractor.calls[-1].update(line=name_node.start_point[0] + 1, column_bytes=name_node.start_point[1])
     elif fn.type == "super":
         extractor.add_call(n, func, "constructor", "parent")
     elif fn.type == "subscript_expression":

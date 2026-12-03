@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.7.3"
+INDEX_VERSION = "1.7.4"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -175,6 +175,11 @@ class Extractor:
                 self.php_variables[cls, '$this->' + txt(n.child_by_field_name('name')).lstrip('$')].append(n)
             new_scope, new_cls, new_func = scope, cls, func
             self.record_facts(n, scope, cls, func)
+            if self.f == "js" and t == "internal_module" and func == scope and self.syms[scope]["kind"] == "module":
+                label = n.child_by_field_name("name")
+                if label is not None and label.type == "identifier":   # namespace util { ... }: its members by line
+                    self.observations.append(dict(owner=0, kind="ts.namespace", callee=txt(label)[:160], line=n.start_point[0] + 1,
+                                                  value=json.dumps([n.start_point[0] + 1, n.end_point[0] + 1]), value_kind="json"))
             kind = DEF_TYPES[self.f].get(t)
             name = None
             if kind:
@@ -2628,7 +2633,8 @@ def resolve(db):
                 binding = js_class_imports.get((fid, receiver[1:]))
                 modules_now = js_holder.get("js") or JsModules(db, syms, by_name, bindings, find_method)
                 js_holder["js"] = modules_now
-                found_members, _ = modules_now.module_call(fid, method, f"{binding[0]}:{binding[1]}") if binding else ([], None)
+                found_members, _ = modules_now.module_call(fid, method, f"{binding[0]}:{binding[1]}") if binding \
+                    else modules_now.namespace_member(fid, receiver[1:], method)
                 if len(found_members) == 1:
                     member = found_members[0]
                     parent = syms[member][3]
@@ -2919,6 +2925,9 @@ def resolve(db):
             continue
         elif recv in ("module", "jsx", "scope"):  # JS/TS module object, default export, JSX element, hidden import
             targets, conf = js.call(fid, caller, name, recv, rname)
+        elif fam(langs[fid]) == "js" and recv == "obj" and rname.isidentifier() and (fid, rname) in bindings \
+                and js.namespace_member(fid, rname, name)[0]:
+            targets, conf = js.namespace_member(fid, rname, name)   # util.assertEqual(): a member of an imported namespace
         elif recv in ("self", "parent"):
             k = enclosing_class(caller)
             if k is not None:

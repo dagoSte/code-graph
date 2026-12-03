@@ -452,7 +452,7 @@ were compared with what the compiler itself binds, call by call, on real project
 | Dart | the Flutter framework, 2,900 files | 76.3% | 72.5% | 0 of 154,528 | generic inference, dot shorthands (`.circular(8)`: the type comes from the context), 17 files the parser cannot read |
 | Swift | Alamofire, 41 files, against `swiftc` | 80.9% | 56.2% | 0 of 687 | `$0` closure parameters, `.member` shorthands, generic results |
 | Go | go-chi/chi and spf13/cobra with tests, against `go/types` | 96.2% / 94.3% | 86.8% / 94.3% | 0 of 3,246 | function values, map and channel elements, generic results |
-| TypeScript | hono and zod with tests, against `tsc` | 86.8% / 66.4% | 74.5% / 65.8% | 0 of 8,879 | callback parameters typed by inference (`app.get('/', (c) => c.text())`), results of generic functions |
+| TypeScript | hono and zod with tests, against `tsc` | 86.8% / 80.0% | 74.5% / 79.3% | 0 of 9,520 | callback parameters typed by inference (`app.get('/', (c) => c.text())`), results of generic functions |
 | Python | rich and httpx with tests, against mypy | 94.6% / 97.3% | 83.3% / 90.5% | 0 of 5,115 | generic containers, module constants, values without a declared return type |
 | PHP | monolog and Slim with tests, against PHPStan | 94.4% / 97.5% | 93.3% / 91.7% | 0 of 4,877 | methods narrowed by `instanceof` to a sub-interface, values typed only by PHPDoc |
 | JavaScript | express and axios with tests, against `tsc --checkJs` | 97.6% / 90.2% | 97.3% / 82.7% | 0 of 4,124 | values built by factories and callbacks, objects extended at run time |
