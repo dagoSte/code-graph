@@ -100,7 +100,7 @@ Indexing and search run on your machine: analysis never imports your modules, ne
 
 | | |
 |---|---|
-| **8 languages + SQL** | PHP, Python, JavaScript/TypeScript, Go, Dart, Java, Swift, and SQLite SQL resource maps — each with a [written coverage contract](docs/LANGUAGES.md) |
+| **8 languages + SQL** | PHP, Python, JavaScript, TypeScript, Go, Dart, Java and Swift, each [measured call by call against its compiler](#languages) with no wrong high-confidence edge; Kotlin declarations for Flutter apps; SQLite SQL resource maps |
 | **4 ways in** | `cg` command line, local dashboard, MCP server (15 tools), Claude Code / Codex skill |
 | **Scale** | The real Go SDK (2.2 million lines, 7,035 files) indexes in 52 s; a one-file change re-indexes in 9 s ([measurements](benchmarks/SCALING.md)) |
 | **Zero services** | Free to use ([FSL-1.1-MIT](LICENSE.md)), no account, pinned dependencies, works offline once installed |

@@ -447,6 +447,12 @@ class GoPackages:
         db.executemany('UPDATE symbols SET parent_id=? WHERE id=?', owners)
 
     def module(self, fid):
+        cache = self.__dict__.setdefault('cache_modules', {})
+        if fid not in cache:
+            cache[fid] = self._module(fid)
+        return cache[fid]
+
+    def _module(self, fid):
         directory = posixpath.dirname(self.paths[fid])
         while True:
             if directory in self.config['modules']:
@@ -465,6 +471,12 @@ class GoPackages:
     def imported(self, fid, alias, owner):
         if self.config['workspace'] or alias in self.locals.get(owner, {}).get('blocked', []):
             return None
+        cache = self.__dict__.setdefault('cache_imported', {})
+        if (fid, alias) not in cache:
+            cache[fid, alias] = self._imported(fid, alias)
+        return cache[fid, alias]
+
+    def _imported(self, fid, alias):
         root, module = self.module(fid)
         if module is None: return None
         matches = set()
@@ -568,14 +580,20 @@ class GoPackages:
 
     def implementations(self, interface_sid, name):
         """Methods named name of project types that have every method of the interface (Go needs no declaration)."""
-        package = self.type_package(interface_sid)
-        required = {self.symbols[sid][1] for key, sids in self.definitions.items() if key[0] == package and key[1] == 'method'
-                    and key[2] == self.facts[interface_sid]['name'] for sid in sids}
+        cache = self.__dict__.setdefault('cache_implementations', {})
+        if (interface_sid, name) not in cache:
+            cache[interface_sid, name] = self._implementations(interface_sid, name)
+        return list(cache[interface_sid, name])
+
+    def _implementations(self, interface_sid, name):
         if 'implementers' not in self.__dict__:
-            self.implementers = defaultdict(set)
+            self.implementers, self.declared_methods = defaultdict(set), defaultdict(set)
             for key, sids in self.definitions.items():
-                if key[1] == 'method' and any(self.facts[sid].get('body') for sid in sids):
-                    self.implementers[key[0], key[2]].add(key[3])
+                if key[1] == 'method':
+                    self.declared_methods[key[0], key[2]].update(self.symbols[sid][1] for sid in sids)
+                    if any(self.facts[sid].get('body') for sid in sids):
+                        self.implementers[key[0], key[2]].add(key[3])
+        required = self.declared_methods.get((self.type_package(interface_sid), self.facts[interface_sid]['name']), set())
         out = []
         for (package_key, type_name), names in self.implementers.items():
             if required and required <= names:

@@ -100,7 +100,7 @@ Indicizzazione e ricerca girano sul tuo computer: l’analisi non importa i tuoi
 
 | | |
 |---|---|
-| **8 linguaggi + SQL** | PHP, Python, JavaScript/TypeScript, Go, Dart, Java, Swift e mappe delle risorse SQLite SQL, ciascuno con un [contratto di copertura scritto](docs/LANGUAGES.md) |
+| **8 linguaggi + SQL** | PHP, Python, JavaScript, TypeScript, Go, Dart, Java e Swift, ciascuno [misurato chiamata per chiamata contro il suo compilatore](#languages) senza archi `high` sbagliati; dichiarazioni Kotlin per le app Flutter; mappe delle risorse SQLite SQL |
 | **4 modi di usarlo** | riga di comando `cg`, dashboard locale, server MCP (15 strumenti), skill per Claude Code e Codex |
 | **Scala** | Il Go SDK reale (2,2 milioni di righe, 7.035 file) si indicizza in 52 s; dopo la modifica di un file si aggiorna in 9 s ([misure](benchmarks/SCALING.md)) |
 | **Nessun servizio** | Gratuito ([FSL-1.1-MIT](LICENSE.md)), nessun account, dipendenze fissate, funziona offline una volta installato |
