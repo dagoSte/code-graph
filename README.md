@@ -447,15 +447,15 @@ were compared with what the compiler itself binds, call by call, on real project
 |---|---|---:|---:|---:|---|
 | Java | Apache Commons Lang, 656 files, against `javac` | 99.0% | 87.3% | 0 of 38,706 | untyped lambda parameters, generic results inferred from the call's target, reflection |
 | Java | jsoup, 216 files, against `javac` | 99.1% | 87.9% | 0 of 19,904 | as above |
-| Dart | a Flutter app with Riverpod and Drift, 201 files, against the Dart analyzer | 98.6% | 83.0% | 0 of 2,390 | generic inference (`List<T>.where((r) => r.x())`), `dynamic` |
-| Dart | the Flutter framework, 2,900 files | 68.8% | 65.9% | 0 of 140,021 | 480 files with dot shorthands (`.circular(8)`) the parser cannot read, generics |
+| Dart | a Flutter app with Riverpod and Drift, 201 files, against the Dart analyzer | 98.7% | 83.0% | 0 of 2,391 | generic inference (`List<T>.where((r) => r.x())`), `dynamic` |
+| Dart | the Flutter framework, 2,900 files | 76.2% | 72.4% | 0 of 154,338 | generic inference, dot shorthands (`.circular(8)`: the type comes from the context), 17 files the parser cannot read |
 | Python, JS/TS, PHP, Go, Swift | not yet compared with a compiler | — | — | — | see each contract; `cg stats` counts the unlinked calls |
 
 How to read an edge:
 
 - **`high`**: the one definition the call can reach in this project (the method the compiler binds, with no override in the project).
 - **`medium`**: one of several candidates, all listed: overrides of a method (the object decides at run time), overloads when an argument type is unknown, a type found in another module.
-- **unlinked**: the analysis could not tell. `cg index` and `cg stats` count, per language, the calls that use the name of a project function but have no edge; `impact` and `callers` list them by file and line. Calls on values of an outside type (`List`, `BuildContext`, `String`) are counted apart as external: they leave the project.
+- **unlinked**: the analysis could not tell. `cg index` and `cg stats` count, per language, the calls that use the name of a project function but have no edge; `impact` and `callers` list them by file and line. Calls on values of an outside type (`List`, `BuildContext`, `String`) are counted apart as external: they leave the project. Unlinked calls in generated files (`*.g.dart`, `Code generated ... DO NOT EDIT`) are counted apart too.
 
 <a id="limits"></a>
 ## Limits

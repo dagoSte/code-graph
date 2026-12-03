@@ -388,6 +388,12 @@ def handle_call(ex, node, function_id, class_id=None):
     name, receiver, head = '', '', []
     if before and before[-1].type == 'identifier':
         head, name = before[-1:], txt(before[-1])
+        if before[-1].start_byte in ex.shorthands:
+            # `.circular(8)`: a static member of the type the context expects, which is not known here.
+            ex.calls.append(dict(caller=function_id, name=name[1:], recv='dart_shorthand', recv_name='.',
+                                 line=before[-1].start_point[0]+1, column_bytes=before[-1].start_point[1],
+                                 nargs=None, splat=0, dynamic=0, end=(node.end_point[0]+1,node.end_point[1])))
+            return head
     elif before and member_name(before[-1]):
         # The receiver is the chain before the method name: a.b, this.x, f(..), a.b(..).c, ref.read(provider).
         for start in range(len(before)-2, -1, -1):
@@ -418,7 +424,9 @@ def created(ex, node, owner):
     named = next((n for n in kids if n.type == 'identifier' and n.start_byte > typename.start_byte), None)
     if any(n.type not in ('type_identifier','identifier','arguments','type_arguments','const_builtin','new_builtin') for n in kids): return False
     name, receiver = (txt(named), txt(typename)) if named is not None else (txt(typename), '')
-    ex.calls.append(dict(caller=owner, name=name, recv='dart_selector' if receiver else 'dart_function', recv_name=receiver,
+    if typename.start_byte in ex.shorthands:   # const .all(1)
+        name, receiver = txt(typename)[1:], '.'
+    ex.calls.append(dict(caller=owner, name=name, recv='dart_shorthand' if receiver == '.' else 'dart_selector' if receiver else 'dart_function', recv_name=receiver,
                          line=typename.start_point[0]+1, column_bytes=typename.start_point[1],
                          nargs=len(children(arguments)), splat=0, dynamic=0, end=(node.end_point[0]+1,node.end_point[1])))
     return True
@@ -472,7 +480,7 @@ def collect(ex, root, owner):
             items = items[name+1:]
         if node.type == 'named_argument': items = items[1:]
         for i, child in enumerate(items):
-            if child.type != 'identifier' or (child.start_byte,child.end_byte) in heads: continue
+            if child.type != 'identifier' or (child.start_byte,child.end_byte) in heads or child.start_byte in ex.shorthands: continue
             receiver, name = '', txt(child)
             if i+1 < len(items) and items[i+1].type == 'selector':
                 if (items[i+1].start_byte,items[i+1].end_byte) in heads: continue
@@ -481,6 +489,95 @@ def collect(ex, root, owner):
                 receiver = txt(child)
             ex.references.append(dict(owner=owner, name=name, receiver=receiver, kind='dart.function_value',
                                       line=child.start_point[0]+1))
+
+
+RIVERPOD_REF = {'watch','read','listen','listenSelf','invalidate','invalidateSelf','refresh','onDispose','onCancel','onResume',
+                'onAddListener','onRemoveListener','keepAlive','exists','notifyListeners','state','container','mounted'}
+SHORTHAND_BEFORE = (b'(', b',', b'[', b'{', b':', b'=', b'?', b'&', b'|', b'>', b'<')  # not '!': x!.y asserts non-null
+SHORTHAND_WORDS = (b'return', b'case', b'when', b'await', b'yield', b'in', b'const', b'new', b'is', b'as', b'else', b'throw')
+
+
+def shorthands(src, nullable=None):
+    """Byte offsets of dot shorthands (`.circular(8)`, `.center`, Dart 3.10): a `.` that starts an expression
+    outside strings and comments. The pinned grammar does not know them; `prepare` hides them from it."""
+    out = []
+    i, n = 0, len(src)
+    stack = []          # open string interpolations: the brace depth to close each one
+    depth = 0
+    while i < n:
+        c = src[i:i+1]
+        if c == b'/' and src[i+1:i+2] == b'/':
+            j = src.find(b'\n', i); i = n if j < 0 else j; continue
+        if c == b'/' and src[i+1:i+2] == b'*':
+            level, i = 1, i+2
+            while i < n and level:
+                if src[i:i+2] == b'/*': level, i = level+1, i+2
+                elif src[i:i+2] == b'*/': level, i = level-1, i+2
+                else: i += 1
+            continue
+        if c in (b'"', b"'"):
+            raw = i > 0 and src[i-1:i] in (b'r', b'R') and not (i > 1 and (src[i-2:i-1].isalnum() or src[i-2:i-1] == b'_'))
+            quote = src[i:i+3] if src[i:i+3] in (b'"""', b"'''") else c
+            i += len(quote)
+            while i < n and src[i:i+len(quote)] != quote:
+                if not raw and src[i:i+1] == b'\\': i += 2; continue
+                if not raw and src[i:i+2] == b'${':
+                    # Code inside an interpolation: scan it recursively up to its closing brace.
+                    level, j = 1, i+2
+                    inner_start = j
+                    while j < n and level:
+                        ch = src[j:j+1]
+                        if ch == b'{': level += 1
+                        elif ch == b'}': level -= 1
+                        elif ch in (b'"', b"'"):
+                            k = src.find(ch, j+1); j = n if k < 0 else k
+                        j += 1
+                    inner = [] if nullable is not None else None
+                    out.extend(inner_start + o for o in shorthands(src[inner_start:j-1], inner))
+                    if inner: nullable.extend(inner_start + o for o in inner)
+                    i = j; continue
+                if len(quote) == 1 and src[i:i+1] == b'\n': break
+                i += 1
+            i += len(quote); continue
+        if c == b'?' and src[i+1:i+2] not in (b'.', b'?', b'[') and nullable is not None:
+            k = i-1
+            while k >= 0 and src[k:k+1] in (b' ', b'\t', b'\n', b'\r'): k -= 1
+            if src[k:k+1] in (b'[', b',', b'{') and (src[i+1:i+2].isalnum() or src[i+1:i+2] in (b'_', b'$', b'(')):
+                nullable.append(i)   # [a, ?b]: a null-aware element (Dart 3.8)
+        if c == b'.' and src[i+1:i+2] != b'.' and (i == 0 or src[i-1:i] != b'.'):
+            following = src[i+1:i+2]
+            if following.isalpha() or following == b'_':
+                k = i-1
+                while k >= 0 and src[k:k+1] in (b' ', b'\t', b'\n', b'\r'): k -= 1
+                before = src[k:k+1]
+                word_end = k+1
+                while k >= 0 and (src[k:k+1].isalnum() or src[k:k+1] == b'_'): k -= 1
+                word = src[k+1:word_end]
+                null_aware = before == b'?' and word_end == i   # a?.b
+                if (before in SHORTHAND_BEFORE and not null_aware) or word in SHORTHAND_WORDS or word_end == 0:
+                    if not (before in (b'>', b'<') and src[word_end-2:word_end] not in (b'=>', b'>=', b'<=', b'==')) or src[word_end-2:word_end] == b'=>':
+                        out.append(i)
+        i += 1
+    return out
+
+
+def prepare(src):
+    """The source the parser reads, with two forms the pinned grammar lacks hidden and every byte kept in place:
+    a dot shorthand's `.` becomes `$`, an identifier character, so `.circular(8)` parses as a call; the `?` of a
+    null-aware element (`[a, ?b]`) becomes a space. Returns (source, shorthand offsets), or (None, ()) when
+    there is nothing to change."""
+    nullable = []
+    found = shorthands(src, nullable)
+    if not found and not nullable: return None, ()
+    data = bytearray(src)
+    for offset in found: data[offset] = ord('$')
+    for offset in nullable: data[offset] = ord(' ')
+    return bytes(data), frozenset(found)
+
+
+def readable(root):
+    """True when every parse error is one of the forms the grammar recovers exactly."""
+    return all(benign(n) for n in errors(root))
 
 
 def errors(root):
@@ -559,8 +656,11 @@ def extract(ex, root):
         directives.append(dict(path=path,prefix=prefix[0] if prefix else '',filters=filters,
                                opaque=any(n.type=='configuration_uri' for n in nodes(node)) or any(txt(n)=='deferred' for n in node.children)))
         ex.imports.append((path or uri,prefix[0] if prefix else '',node.start_point[0]+1))
+    excluded=root.has_error and not all(benign(n) for n in errors(root))
+    # An unreadable file still declares its types: a call on one of them is not a call outside the project.
+    declares=sorted({m.decode() for m in re.findall(rb'\b(?:class|mixin|enum|typedef|extension\s+type)\s+([A-Za-z_$][\w$]*)',ex.src)}) if excluded else []
     observe(module,'file',root,dict(imports=directives,exports=exported,export_list=exports,parts=parts,part_of=part_of,
-            excluded=root.has_error and not all(benign(n) for n in errors(root))))
+            excluded=excluded,declares=declares))
 
     def local_functions(body, parent):
         """Functions declared inside a body: symbols under the enclosing function, each with its own calls."""
@@ -1111,6 +1211,13 @@ class DartLibraries:
                 if not known and not name[:1].isupper():
                     return [(sid,'medium') for sid,_ in self.top_level(fid,name)]
             return self.top_level(fid,name)
+        if receiver=='.' or receiver.startswith('$'):return []   # a dot shorthand: the context type is not known
+        head=receiver.split('.')[0]
+        if head not in info.get('types',{}) and head not in info.get('blocked',[]) and self.symbols.get(owner,(0,0,''))[2]=='function':
+            # A local function reads a variable of the function around it: log.record() inside recordUnhandled.
+            outer=self.enclosing_local(owner,head)
+            if outer is not None and self.facts.get(owner,{}).get('local'):
+                return self.call_targets(fid,outer,name,receiver,line)
         parts=receiver.split('.')
         if parts[0]=='super':
             if cls is None or len(parts)!=1:return []
@@ -1149,7 +1256,8 @@ class DartLibraries:
         supertype (ref in a ConsumerState), or the call itself is such an inherited member (integer() in a Table)."""
         if self.files[fid]['excluded']:return False
         if 'project_types' not in self.memo:
-            self.memo['project_types']={fact['name'] for fact in self.facts.values() if fact.get('role') in self.TYPES}
+            self.memo['project_types']={fact['name'] for fact in self.facts.values() if fact.get('role') in self.TYPES}|{
+                name for info in self.files.values() for name in info.get('declares',[])}
         names=self.memo['project_types']
         def outside(type_name):
             base=type_name.split('<')[0].rstrip('?').strip().split('.')[-1]
@@ -1159,13 +1267,35 @@ class DartLibraries:
         if cls is not None and self.facts[cls]['role']=='extension':cls=None
         if not receiver:
             if cls is None or self.local_function(owner,name,line) is not None or name in info.get('types',{}):return False
-            member,known=self.lookup(cls,name)
-            return member is None and not known and not self.top_level(fid,name)
+            return self.unknown_outside(cls,name) and not self.top_level(fid,name)
         parts=receiver.split('.')
         first=parts[0]
-        # Only a receiver that is itself the external value: a chain through it may come back to project types
-        # (list.first, Theme.of(context).extension<T>()).
-        if len(parts)!=1:return False
+        declared_ref=info.get('types',{}).get('ref','?')
+        if first=='ref' and len(parts)==1 and name in RIVERPOD_REF and (declared_ref=='?' or declared_ref.startswith('param:')) \
+                and any('riverpod' in entry['path'] for entry in self.files[fid]['imports']):
+            return True   # Riverpod's Ref in a provider body: ref.watch, ref.read, ref.listen
+        if first=='super' and len(parts)==1:
+            if cls is None:return False
+            member,known=self.inherited(cls,name)
+            return member is None and not known and self.outside_supertypes(cls)   # super.initState() of a Flutter State
+        if len(parts)!=1:
+            # A chain of getters from a value of a non-generic outside type stays outside (theme.textTheme.labelSmall):
+            # such a type cannot name project types. Calls and generic types may come back (list.first, read<T>()).
+            if first.startswith('@'):return False
+            if outside(first.removesuffix('()')) and not self.namespace(fid,first.removesuffix('()')) and first not in info.get('types',{}) \
+                    and not any(entry['prefix']==first for entry in self.files[fid]['imports']):
+                return True   # Directory.fromUri(uri).create(): a chain from an outside type (generic calls do not encode)
+            if any(part.endswith('()') for part in parts):return False
+            declared=info.get('types',{}).get(first)
+            if declared is None and cls is not None and first not in info.get('blocked',[]):
+                member,_=self.lookup(cls,first)
+                declared=self.facts[member].get('type','') if member is not None else None
+            if declared and declared.startswith(('expr:','await:')):
+                # final theme = Theme.of(context): a static call on an outside type, then getters.
+                head=declared.partition(':')[2].split('.')[0]
+                return head.endswith('()') is False and outside(head) and not self.namespace(fid,head) \
+                    and not any(entry['prefix']==head for entry in self.files[fid]['imports'])
+            return bool(declared) and not any(mark in declared for mark in (':','|','<','?')) and outside(declared)
         if first.endswith('()'):
             return outside(first[:-2]) and not self.namespace(fid,first[:-2])
         if first.startswith('@') or first=='super':return False
@@ -1194,23 +1324,61 @@ class DartLibraries:
             if ':' in value:return False
             if not outside(value):
                 kind,current=self.receiver_type(fid,owner,cls,info,first,line)
-                return len(parts)==1 and kind=='instance' and current is not None and self.lookup(current,name)==(None,False)
+                return len(parts)==1 and kind=='instance' and current is not None and self.unknown_outside(current,name)
             return True
         if first in info.get('blocked',[]):return False
         kind,current=self.receiver_type(fid,owner,cls,info,first,line)
         if len(parts)==1 and kind in ('instance','static') and current is not None:
-            member,known=self.lookup(current,name)
-            return member is None and not known
+            return self.unknown_outside(current,name)
         if cls is not None and first!='this':
             member,known=self.lookup(cls,first)
             if member is not None:
                 declared=self.facts[member].get('type','') or ''
                 return ':' not in declared and outside(declared) if declared else False
-            if not known and not first[:1].isupper() and first!='widget':
+            if not known and not first[:1].isupper() and first!='widget' and self.outside_supertypes(cls):
                 return not self.namespace(fid,first) and not any(e['prefix']==first for e in self.files[fid]['imports'])
         if outside(first) and not self.namespace(fid,first):
             return not any(entry['prefix']==first for entry in self.files[fid]['imports'])
+        if not first[:1].isupper() and first!='this' and not self.namespace(fid,first) and not self.top_level(fid,first) \
+                and not any(entry['prefix']==first for entry in self.files[fid]['imports']) and not self.enclosing_local(owner,first) \
+                and (cls is None or self.outside_supertypes(cls)):
+            # A name no local, member or project library declares comes from an outside import (sqlite3.open).
+            return kind is None
         return False
+
+    def outside_supertypes(self,cls,seen=None):
+        """True when every supertype of cls the analysis cannot read is declared by no project library: an unknown
+        member then comes from outside (Flutter's State). False when an unread supertype is a project type."""
+        seen=seen if seen is not None else set()
+        if cls in seen:return True
+        seen.add(cls)
+        key=('outside_super',cls)
+        if key in self.memo:return self.memo[key]
+        fact,fid=self.facts[cls],self.symbols[cls][0]
+        names=self.memo['project_types']
+        result=True
+        for name in fact.get('mixins',[])+([fact['extends']] if fact.get('extends') else [])+fact.get('on',[]):
+            found=self.type_named(fid,name)
+            base=name.split('<')[0].strip().split('.')[-1]
+            if found is None:
+                if base in names:result=False;break
+            elif not self.outside_supertypes(found,seen):result=False;break
+        self.memo[key]=result
+        return result
+
+    def unknown_outside(self,cls,name):
+        """The member name is not in the project part of cls's hierarchy, and the rest of it is outside."""
+        member,known=self.lookup(cls,name)
+        return member is None and not known and self.outside_supertypes(cls)
+
+    def enclosing_local(self,owner,name):
+        """The function enclosing owner (a local function's parents) that declares name, or None."""
+        scope=self.symbols.get(owner,(None,None,None))[1] if owner in self.symbols else None
+        while scope is not None and scope in self.symbols:
+            info=self.scopes.get(scope,{})
+            if name in info.get('types',{}) or name in info.get('blocked',[]):return scope
+            scope=self.symbols[scope][1]
+        return None
 
     def walk(self,kind,current,parts,fid,owner,awaited=False):
         """Follow fields, getters and calls from a receiver's class; (kind, class) or (None, None)."""

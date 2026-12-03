@@ -21,9 +21,22 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Calls on outside types are counted apart.** A Java or Dart call on a `List`, a
   `BuildContext`, a `String` or another type the project does not declare is recorded as
   external; `cg stats` (`external_receivers`) and the index warning no longer count it as a
-  gap. In the measured Flutter app the share of linked calls with a project name goes from
-  83% to 88%, and 1 of 3,106 calls marked external reaches project code (a class in a file the
-  parser cannot read). Index format 1.6.0: existing indexes are rebuilt.
+  gap. Index format 1.6.1: existing indexes are rebuilt.
+- **Dart files with dot shorthands and null-aware elements are read.** `.circular(8)`,
+  `const .all(8)`, `return .idle` (Dart 3.10) and `[?a, ?b]` (Dart 3.8) are hidden from the
+  pinned grammar with every byte in place, so the rest of the file resolves; the shorthand
+  calls themselves stay unlinked (their type comes from the context). In the Flutter
+  framework the unreadable files go from 480 to 17 and the calls found from 68.8% to 76.1%,
+  still with no wrong high-confidence edge.
+- **More outside calls recognised in Dart, generated files counted apart.** Riverpod's `ref`
+  in a provider body, `super.initState()` of a Flutter `State`, `sqlite3.open`, getter chains
+  from an outside value (`theme.textTheme.labelSmall`) and chains from an outside type
+  (`Directory.fromUri(uri).create()`) are external; a supertype the analysis cannot read but
+  the project declares keeps the call a gap. A local function now reads the types of the
+  function around it. Files a tool generates (`*.g.dart`, protobuf, `GENERATED CODE` headers,
+  any language) are marked: `cg stats` shows their unlinked calls apart. In the measured app
+  the linked share of calls with a project name reaches 94%, and none of the 4,005 calls marked
+  external reaches project code.
 - **The READMEs show what each language links**, measured against the compiler where one was
   available, and how to read `high`, `medium` and unlinked calls.
 

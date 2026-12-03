@@ -61,10 +61,14 @@ network access or project execution.
   is followed through project files. An import of an outside package or `dart:`
   library cannot hide a project name: two imports binding a used name are a compile
   error. Conditional and deferred imports still abstain.
-- A file with a parser error is excluded from resolution, except three forms the
-  grammar recovers exactly: `library;`, an empty object pattern `case Ok():` and a
-  null-aware element `[?x]`. Dot shorthands (`.circular(8)`, Dart 3.10) are not
-  recovered reliably and keep their file out; `cg index` names those files.
+- A file with a parser error is excluded from resolution, except forms read exactly:
+  `library;` and an empty object pattern `case Ok():` (the grammar recovers them), and
+  two forms the pinned grammar lacks, hidden from it with every byte in place: dot
+  shorthands (`.circular(8)`, `const .all(8)`, `return .idle`, Dart 3.10), read as calls
+  whose type comes from the context and therefore stay unlinked, and null-aware elements
+  (`[?a, ?b]`, Dart 3.8). The hidden form is used only when it makes the whole file
+  readable; strings, comments and `x!.y`, `a?.b`, `..` are left alone. `cg index` names the
+  files that stay out.
   URI escapes, interpolation, query/fragment and encoded paths are not followed.
   No pubspec resolution, config generation or implicit compiler/dependency discovery.
 - A call without targets on a receiver that is itself an external value is recorded as
@@ -72,11 +76,23 @@ network access or project execution.
   declares (`BuildContext`, `List<T>`), a value built by such a type or by a project
   function returning one (`ProviderContainer()`), a closure parameter an external API
   passes (`Provider((ref) {...})`), a member inherited from an external supertype (`ref`
-  in a `ConsumerState`), a type name (`Theme.of`) and unqualified members inherited from
-  an external class (`integer()` in a Drift `Table`). A chain through such a value can
-  return to project types, so only the receiver itself counts. `cg stats` reports these
-  calls apart; in the app below, 1 of 3,106 calls so marked reaches project code
-  (a class in a file the parser cannot read).
+  in a `ConsumerState`), a type name (`Theme.of`), unqualified members and `super.x()`
+  inherited from an external class (`integer()` in a Drift `Table`, `super.initState()`),
+  Riverpod's `ref` in a provider body (`ref.watch`), a lowercase name only an outside import
+  declares (`sqlite3.open`), and chains of getters from a value of a non-generic outside
+  type or from an outside type name (`theme.textTheme.labelSmall`,
+  `Directory.fromUri(uri).create()`). Other chains can return to project types
+  (`list.first`, `read<T>()`) and are not marked. An unread supertype that is a project
+  type (also one declared in a file the parser cannot read) keeps the call a gap.
+  `cg stats` reports these calls apart. Measured with the analyzer: in the app below none
+  of 4,005 calls so marked reaches project code; in the Flutter framework 1,048 of 138,555
+  do (0.8%), because `flutter_test`, an outside package, returns the framework's own types
+  (`tester.binding`). An application has no such package.
+- A variable of the enclosing function read inside a local function keeps its type
+  (`log.record()` in a helper declared inside `installErrorHandlers(AppLog log)`).
+- Generated files (`*.g.dart`, `*.freezed.dart`, `*.mocks.dart`, protobuf, or a
+  `GENERATED CODE - DO NOT MODIFY` header) are indexed and linked like the rest; their
+  unlinked calls are counted apart (`unlinked_in_generated`), not as gaps.
 - Calls and references use exclusive Dart resolution. High confidence describes
   the static binding, not execution. SDK/compiler diagnostics remain separate.
 
@@ -94,12 +110,13 @@ with code-graph's edge at the same line and name.
 
 | Project | Calls the analyzer resolves | Found, engine 1.9.0 | Found, this engine | Found with high confidence | High edges wrong |
 |---|---:|---:|---:|---:|---:|
-| Flutter app with Riverpod and Drift (201 files) | 2,879 | 8.6% | 98.6% | 83.0% | 0 of 2,390 |
-| Flutter framework `packages/flutter` (2,900 files) | 212,630 | 2.2% | 68.8% | 65.9% | 0 of 140,021 |
+| Flutter app with Riverpod and Drift (201 files) | 2,879 | 8.6% | 98.7% | 83.0% | 0 of 2,391 |
+| Flutter framework `packages/flutter` (2,900 files) | 213,268 | 2.2% | 76.2% | 72.4% | 0 of 154,338 |
 
-Remeasured on 3 December 2026 after overridden members became medium (see Members above):
-the share found is unchanged, and the high edges that remain are the calls with one
-possible target.
+Remeasured on 3 December 2026 after overridden members became medium (see Members above)
+and dot shorthands and null-aware elements became readable: the framework's unreadable
+files went from 480 to 17, and its calls whose target lives in them now count (213,268
+instead of 212,630). The high edges are the calls with one possible target.
 
 The comparison found four wrong rules before release, each now a test: a local
 function in another block hiding a global one, an unreadable mixin skipped in member
@@ -108,9 +125,8 @@ A receiver tested with `is`, `as` or a `switch` pattern in the function now gets
 edges: its static type can be a subtype there.
 
 Medium edges are the overrides a call can reach at run time; the analyzer reports only
-the static target, so they are counted apart. In the framework, 480 files use dot
-shorthands the parser cannot read and stay out (`cg index` names them); most other
-missed calls need generic inference (`Signal<T>.value`, `List<T>.where((r) => r.x())`)
+the static target, so they are counted apart. In the framework, 17 files stay out
+(`cg index` names them); most missed calls need generic inference (`Signal<T>.value`, `List<T>.where((r) => r.x())`)
 or getters returning generic types.
 
 ## Verification

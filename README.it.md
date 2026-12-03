@@ -447,15 +447,15 @@ sono stati confrontati, chiamata per chiamata e su progetti reali, con ciò che 
 |---|---|---:|---:|---:|---|
 | Java | Apache Commons Lang, 656 file, contro `javac` | 99,0% | 87,3% | 0 su 38.706 | parametri di lambda senza tipo, risultati generici dedotti dal contesto, riflessione |
 | Java | jsoup, 216 file, contro `javac` | 99,1% | 87,9% | 0 su 19.904 | come sopra |
-| Dart | un'app Flutter con Riverpod e Drift, 201 file, contro l'analizzatore Dart | 98,6% | 83,0% | 0 su 2.390 | inferenza dei generici (`List<T>.where((r) => r.x())`), `dynamic` |
-| Dart | il framework Flutter, 2.900 file | 68,8% | 65,9% | 0 su 140.021 | 480 file con le scorciatoie col punto (`.circular(8)`) che il parser non legge, generici |
+| Dart | un'app Flutter con Riverpod e Drift, 201 file, contro l'analizzatore Dart | 98,7% | 83,0% | 0 su 2.391 | inferenza dei generici (`List<T>.where((r) => r.x())`), `dynamic` |
+| Dart | il framework Flutter, 2.900 file | 76,2% | 72,4% | 0 su 154.338 | inferenza dei generici, scorciatoie col punto (`.circular(8)`: il tipo viene dal contesto), 17 file che il parser non legge |
 | Python, JS/TS, PHP, Go, Swift | non ancora confrontati con un compilatore | — | — | — | vedi i contratti; `cg stats` conta le chiamate scollegate |
 
 Come leggere un arco:
 
 - **`high`**: l'unica definizione che la chiamata può raggiungere nel progetto (il metodo che collega il compilatore, senza override nel progetto).
 - **`medium`**: uno di più candidati, tutti elencati: gli override di un metodo (a runtime decide l'oggetto), gli overload quando il tipo di un argomento è ignoto, un tipo trovato in un altro modulo.
-- **scollegata**: l'analisi non ha potuto stabilirlo. `cg index` e `cg stats` contano, per linguaggio, le chiamate che usano il nome di una funzione del progetto ma non hanno archi; `impact` e `callers` le elencano per file e riga. Le chiamate su valori di un tipo esterno (`List`, `BuildContext`, `String`) sono contate a parte come esterne: escono dal progetto.
+- **scollegata**: l'analisi non ha potuto stabilirlo. `cg index` e `cg stats` contano, per linguaggio, le chiamate che usano il nome di una funzione del progetto ma non hanno archi; `impact` e `callers` le elencano per file e riga. Le chiamate su valori di un tipo esterno (`List`, `BuildContext`, `String`) sono contate a parte come esterne: escono dal progetto. Anche le chiamate scollegate nei file generati (`*.g.dart`, `Code generated ... DO NOT EDIT`) sono contate a parte.
 
 <a id="limits"></a>
 ## Limiti

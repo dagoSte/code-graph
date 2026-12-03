@@ -8,8 +8,8 @@ def call_columns(project,path,line,name,owner=None):
     cache=project.window_call_columns
     if path not in cache:
         text='\n'.join(project._read(path));raw=text.encode()
-        tree=project.cg.get_parser_for(project.files[path]['lang']).parse(raw)
-        extracted=project.cg.Extractor(project.files[path]['lang'],raw,path,project.root).run(tree.root_node)
+        tree,hidden=project.cg.parse_source(project.files[path]['lang'],raw)
+        extracted=project.cg.Extractor(project.files[path]['lang'],raw,path,project.root,hidden=hidden).run(tree.root_node)
         rows={}
         for call in extracted.calls:
             prefix=project._read(path)[call['line']-1].encode()[:call['column_bytes']]

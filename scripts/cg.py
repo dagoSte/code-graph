@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.6.0"
+INDEX_VERSION = "1.6.1"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -75,6 +75,7 @@ CREATE INDEX IF NOT EXISTS i_assignment_class ON assignments(class_id,name);
 CREATE TABLE IF NOT EXISTS bases(symbol_id INT, base TEXT, base_id INT);
 CREATE TABLE IF NOT EXISTS edges(caller_id INT, callee_id INT, call_id INT, conf TEXT);
 CREATE TABLE IF NOT EXISTS external_calls(call_id INTEGER PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS generated_files(file_id INTEGER PRIMARY KEY);
 CREATE INDEX IF NOT EXISTS i_sym_name ON symbols(name); CREATE INDEX IF NOT EXISTS i_sym_file ON symbols(file_id);
 CREATE INDEX IF NOT EXISTS i_sym_parent ON symbols(parent_id); CREATE INDEX IF NOT EXISTS i_calls_file ON calls(file_id);
 CREATE INDEX IF NOT EXISTS i_obs_owner ON observations(owner_id,line);
@@ -95,8 +96,9 @@ def module_key(m):
 
 # ----------------------------------------------------------------- estrazione
 class Extractor:
-    def __init__(self, lang, src, source_path=None, root=None, catalog=None):
+    def __init__(self, lang, src, source_path=None, root=None, catalog=None, hidden=()):
         self.lang, self.f, self.src = lang, fam(lang), src
+        self.shorthands = hidden  # byte offsets the parser read differently (Dart dot shorthands)
         self.adapter = LANGUAGE_ADAPTERS[self.f]
         self.source_path, self.root = source_path, root
         # cmd_index passes the catalog it loaded once; other callers load it lazily.
@@ -1623,6 +1625,18 @@ def js_dynamic_hint(db, value, sids):
                            saved_chars=measurement["baseline_chars"] - len(text))
 
 
+GENERATED_SUFFIXES = ('.g.dart', '.freezed.dart', '.gr.dart', '.mocks.dart', '.pb.dart', '.pbenum.dart', '.pbjson.dart',
+                      '.config.dart', '_pb2.py', '.pb.go', '_generated.go', '.generated.ts', '.generated.js')
+GENERATED_HEADER = re.compile(rb'GENERATED CODE - DO NOT MODIFY|@generated\b|Code generated .{0,80}DO NOT EDIT|'
+                              rb'[Aa]uto-?generated (?:file|code|by)|This file (?:is|was) (?:automatically )?generated', re.S)
+
+
+def generated_source(rel, src):
+    """A file a tool writes (Drift/json_serializable `.g.dart`, protobuf, `Code generated ... DO NOT EDIT`): its calls
+    are not the project's own, so they are counted apart from the gaps."""
+    return rel.endswith(GENERATED_SUFFIXES) or bool(GENERATED_HEADER.search(src[:2048]))
+
+
 def unlinked_by_language(db):
     """Per language: call sites with no edge that use the name of a project function or method.
     They are the calls the graph could not bind (object receivers, mixins, dispatch): impact can miss them."""
@@ -1632,14 +1646,18 @@ def unlinked_by_language(db):
         names[fam(lang)].add(name)
     linked = set(r[0] for r in db.execute("SELECT DISTINCT call_id FROM edges"))
     external = set(r[0] for r in db.execute("SELECT call_id FROM external_calls"))
+    generated = set(r[0] for r in db.execute("SELECT file_id FROM generated_files"))
     out = {}
-    for cid, name, lang in db.execute("SELECT c.id,c.name,f.lang FROM calls c JOIN files f ON f.id=c.file_id "
-                                      "WHERE c.name!='' AND c.name!='<indirect>'"):
-        row = out.setdefault(lang, dict(linked=0, unlinked_project_names=0, external_receivers=0))
+    for cid, name, lang, fid in db.execute("SELECT c.id,c.name,f.lang,f.id FROM calls c JOIN files f ON f.id=c.file_id "
+                                           "WHERE c.name!='' AND c.name!='<indirect>'"):
+        row = out.setdefault(lang, dict(linked=0, unlinked_project_names=0, external_receivers=0, unlinked_in_generated=0))
         if cid in linked:
             row['linked'] += 1
         elif cid in external:
             row['external_receivers'] += 1
+        elif fid in generated:
+            if name in names[fam(lang)]:
+                row['unlinked_in_generated'] += 1
         elif name in names[fam(lang)]:
             row['unlinked_project_names'] += 1
     for row in out.values():
@@ -1655,8 +1673,8 @@ def coverage_warnings(db):
     excluded = [path for path, value in db.execute("SELECT f.path,o.value FROM observations o JOIN files f ON f.id=o.file_id "
                                                    "WHERE o.kind='dart.file'") if json.loads(value).get('excluded')]
     if excluded:
-        lines.append(f"warning: dart: {len(excluded)} files have syntax the parser does not read (for example dot shorthands "
-                     f"like .circular(8)); their calls and definitions are not linked: {', '.join(sorted(excluded)[:3])}"
+        lines.append(f"warning: dart: {len(excluded)} files have syntax the parser does not read; "
+                     f"their calls and definitions are not linked: {', '.join(sorted(excluded)[:3])}"
                      + (" ..." if len(excluded) > 3 else ""))
     for lang, row in sorted(unlinked_by_language(db).items()):
         if row['unlinked_project_names'] >= 20 and row['linked_share'] < 0.8:
@@ -1679,7 +1697,8 @@ def unlinked_same_name(db, sids, limit=20):
         marks = ",".join("?" * len(family))
         base = (f" FROM calls c JOIN files f ON f.id=c.file_id LEFT JOIN symbols o ON o.id=c.caller_id WHERE c.name=? "
                 f"AND f.lang IN ({marks}) AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.call_id=c.id) "
-                f"AND NOT EXISTS (SELECT 1 FROM external_calls x WHERE x.call_id=c.id)")
+                f"AND NOT EXISTS (SELECT 1 FROM external_calls x WHERE x.call_id=c.id) "
+                f"AND NOT EXISTS (SELECT 1 FROM generated_files g WHERE g.file_id=c.file_id)")
         total += db.execute("SELECT COUNT(*)" + base, [row[0]] + family).fetchone()[0]
         out += [dict(file=path, line=line, caller=caller, name=row[0], receiver=receiver or '')
                 for path, line, caller, receiver in db.execute(
@@ -1937,6 +1956,20 @@ def dart_config_paths(root):
     return result
 
 
+def parse_source(lang, src):
+    """(tree, offsets): a language may hide syntax the pinned grammar lacks, keeping every byte in place
+    (Dart dot shorthands); the parse with the hidden syntax is used only when it reads the file cleanly."""
+    tree = get_parser_for(lang).parse(src)
+    prepare = LANGUAGE_ADAPTERS[fam(lang)].get('prepare')
+    if tree.root_node.has_error and prepare:
+        prepared, offsets = prepare(src)
+        if prepared is not None:
+            other = get_parser_for(lang).parse(prepared)
+            if not other.root_node.has_error or LANGUAGE_ADAPTERS[fam(lang)]['readable'](other.root_node):
+                return other, offsets
+    return tree, ()
+
+
 def get_parser_for(lang, cache={}):
     if lang not in cache:
         try:
@@ -2071,8 +2104,8 @@ def cmd_index(a):
         if rel in known:
             drop_file(db, known[rel][0])
         try:
-            tree = get_parser_for(lang).parse(src)
-            ex = Extractor(lang, src, rel, root, catalog=catalog).run(tree.root_node)
+            tree, hidden = parse_source(lang, src)
+            ex = Extractor(lang, src, rel, root, catalog=catalog, hidden=hidden).run(tree.root_node)
             if tree.root_node.has_error:
                 partial_paths.add(rel)
             else:
@@ -2083,6 +2116,8 @@ def cmd_index(a):
         cur = db.execute("INSERT INTO files(path,lang,sha,mtime,loc) VALUES(?,?,?,?,?)",
                          (rel, lang, sha, st.st_mtime, src.count(b"\n") + 1))
         fid = cur.lastrowid
+        if generated_source(rel, src):
+            db.execute("INSERT OR IGNORE INTO generated_files VALUES(?)", (fid,))
         ids = []
         for s in ex.syms:
             pid = ids[s["parent"]] if s["parent"] is not None else None
@@ -2202,6 +2237,7 @@ def drop_file(db, fid):
     if sids:
         q = ",".join("?" * len(sids))
         db.execute(f"DELETE FROM bases WHERE symbol_id IN ({q})", sids)
+    db.execute("DELETE FROM generated_files WHERE file_id=?", (fid,))
     for t in ("symbols", "calls", "imports", "import_bindings", "symbol_refs", "observations", "module_bindings", "assignments", "includes", "guarded_definitions"):
         db.execute(f"DELETE FROM {t} WHERE file_id=?", (fid,))
     db.execute("DELETE FROM files WHERE id=?", (fid,))
@@ -3395,8 +3431,14 @@ def cmd_stats(a):
     print(f"resolved calls to project code: {res}/{ncalls} ({100 * res // max(ncalls, 1)}%) — the rest is "
           f"stdlib/vendor/external or ambiguous · dynamic: {q('SELECT COUNT(*) FROM calls WHERE dynamic=1')}")
     for lang, row in sorted(unlinked_by_language(db).items()):
+        if not (row['linked'] or row['external_receivers'] or row['unlinked_project_names'] or row['unlinked_in_generated']):
+            continue
         print(f"  {lang}: linked {row['linked']} · unlinked with a project name {row['unlinked_project_names']} "
-              f"({round(100 * row['linked_share'])}% linked)")
+              f"({round(100 * row['linked_share'])}% linked) · on outside types {row['external_receivers']}"
+              + (f" · unlinked in generated files {row['unlinked_in_generated']}" if row['unlinked_in_generated'] else ""))
+    generated = q("SELECT COUNT(*) FROM generated_files")
+    if generated:
+        print(f"generated files: {generated} (indexed and linked; their unlinked calls are not counted as gaps)")
     for line in coverage_warnings(db):
         print(line)
 

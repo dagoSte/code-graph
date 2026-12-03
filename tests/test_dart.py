@@ -398,6 +398,50 @@ class Dart(unittest.TestCase):
         self.index()
         self.assertEqual(self.edges(),set())
 
+    def test_outside_homonyms_and_generated_files_are_not_gaps(self):
+        self.put('lib/a.dart',"import 'dart:io';\nimport 'package:flutter/material.dart';\nimport 'package:riverpod/riverpod.dart';\n"
+                 "import 'package:sqlite3/sqlite3.dart';\n"
+                 "class Repo { void watch() {} void create() {} void open() {} void initState() {} void record() {} }\n"
+                 "final repoProvider = Provider<Repo>((ref) { ref.watch(otherProvider); return Repo(); });\n"
+                 "class Page extends StatefulWidget { State<Page> createState() => _PageState(); }\n"
+                 "class _PageState extends State<Page> {\n"
+                 "  @override void initState() { super.initState(); }\n"
+                 "  Widget build(BuildContext context) { final theme = Theme.of(context); theme.textTheme.labelSmall!.copyWith(); return Text(''); }\n"
+                 "}\n"
+                 "void files(Uri uri) { Directory.fromUri(uri).create(); sqlite3.open('x'); }\n"
+                 "void outer(Repo log) { void inner() { log.record(); } inner(); }\n")
+        self.put('lib/a.g.dart',"part of 'a.dart';\nvoid generated(dynamic d) { d.record(); }\n")
+        self.index()
+        self.assertEqual(self.linked('outer.inner'),{('Repo.record','high')})
+        with contextlib.closing(sqlite3.connect(self.root/'.code-graph/graph.db')) as db:
+            external={(r,n) for r,n in db.execute("SELECT c.recv_name,c.name FROM external_calls x JOIN calls c ON c.id=x.call_id")}
+            coverage=cg.unlinked_by_language(db)['dart']
+            generated=db.execute("SELECT f.path FROM generated_files g JOIN files f ON f.id=g.file_id").fetchall()
+        for site in (('ref','watch'),('super','initState'),('Directory.fromUri()','create'),('sqlite3','open')):
+            self.assertIn(site,external)
+        self.assertEqual(generated,[('lib/a.g.dart',)])
+        self.assertEqual((coverage['unlinked_project_names'],coverage['unlinked_in_generated']),(0,1))
+
+    def test_dot_shorthands_and_null_aware_elements_are_read(self):
+        source=("enum Status { idle, done }\n"
+                "class Repo { void save() {} }\n"
+                "class Box { Box({Object? radius, Object? align, List<Object>? items}); }\n"
+                "Status first(Repo r, Object? maybe) {\n"
+                "  r.save();\n"
+                "  Box(radius: .circular(8), align: const .all(1), items: [?maybe, '.not ${.inner}']);\n"
+                "  final ok = r!.toString() == '.x' ? .idle : .done; // .comment\n"
+                "  return .idle;\n"
+                "}\n")
+        self.put('lib/a.dart',source)
+        self.index()
+        self.assertEqual(self.linked('first'),{('Repo.save','high'),('Box.Box','high')})
+        with contextlib.closing(sqlite3.connect(self.root/'.code-graph/graph.db')) as db:
+            shorthand=sorted(db.execute("SELECT name FROM calls WHERE recv='dart_shorthand'").fetchall())
+            excluded=json.loads(db.execute("SELECT value FROM observations WHERE kind='dart.file'").fetchone()[0])['excluded']
+        self.assertFalse(excluded)
+        self.assertEqual(shorthand,[('all',),('circular',)])
+        self.assertEqual(cg.LANGUAGE_ADAPTERS['dart']['shorthands'](b"a?.b; x!.y; [..xs]; f(1.5); g(.e); 'h(.s)'"),[b"a?.b; x!.y; [..xs]; f(1.5); g(.e); 'h(.s)'".index(b'.e)')])
+
     def test_parser_errors_report_partial_and_exclude_callers_targets_and_refs(self):
         # SDK 3.6 forms rejected by the pinned grammar. Test our error boundary,
         # not the parser bugs: a future grammar may accept any of these forms.
