@@ -405,6 +405,9 @@ class JsModuleFacts:
         t = n.type
         if new_scope != scope:  # n became a symbol: its parameters are locals of that symbol
             value = n.child_by_field_name("value") or n.child_by_field_name("right")
+            if value is not None and value.type == "type_assertion" and value.named_children \
+                    and value.named_children[-1].type in self.CALLBACKS:
+                value = value.named_children[-1]   # = <T>(x: T) => x
             callback = value is not None and value.type in self.CALLBACKS
             if callback:
                 self.defined.add(self.key(value))
@@ -541,6 +544,9 @@ class JsModuleFacts:
 
     def declare(self, n, func):
         name, value = n.child_by_field_name("name"), n.child_by_field_name("value")
+        if value is not None and value.type == "type_assertion" and value.named_children \
+                and value.named_children[-1].type in self.CALLBACKS:
+            value = value.named_children[-1]   # const f = <T>(x: T) => x, misread as a type assertion
         if name is None:
             return
         block = self.block(n, n.parent is not None and n.parent.type == "variable_declaration")
@@ -565,6 +571,12 @@ class JsModuleFacts:
                     self.local(func, local, block, None, n.start_byte)
             return
         local, binding = js_name(name), None
+        if func == 0 and value is not None and value.type == "member_expression":
+            holder, prop = value.child_by_field_name("object"), value.child_by_field_name("property")
+            if holder is not None and holder.type == "identifier" and prop is not None and prop.type == "property_identifier":
+                # const stringType = ZodString.create: the module-level name is that static member
+                self.ex.observations.append(dict(owner=0, kind="js.alias", callee=local[:160], line=n.start_point[0] + 1,
+                                                 value=json.dumps([txt(holder), txt(prop)]), value_kind="json"))
         if value is not None and value.type in self.CALLBACKS + ("class",):
             span = (block.start_byte, block.end_byte)  # var run = () => ...: a local function symbol, found as such
             if any(r[:2] == span for r in self.ranges.get((func, local), ())):
@@ -615,6 +627,8 @@ class JsModuleFacts:
                     local = next((x for x in c.named_children if x.type == "identifier"), None)
                     if local is not None:
                         self.names[scope][js_name(local)] = ("ns", spec, n.start_byte)
+                        if scope == 0:
+                            self.class_import(js_name(local), "ns", spec, n)
                         self.declared[self.names[scope][js_name(local)]] = (scope, js_name(local))
                 elif c.type == "named_imports":
                     for item in c.named_children:
@@ -1075,6 +1089,8 @@ class JsModules:
         self.configs, self.packages = {}, {}
         if not self.paths:
             return
+        self.aliases = {(fid, name): tuple(json.loads(value)) for fid, name, value in db.execute(
+            "SELECT file_id,callee,value FROM observations WHERE kind='js.alias'") if fid in self.paths}
         for fid, path in self.paths.items():
             self.stems[os.path.splitext(path)[0]].append(fid)
         row = db.execute("SELECT v FROM meta WHERE k='js_modules'").fetchone()
@@ -1196,6 +1212,14 @@ class JsModules:
         return [s for s in self.by_name.get(name, []) if self.syms[s][0] in self.paths and self.syms[s][2] in kinds
                 and self.module_level(s)]
 
+    def aliased(self, fid, name):
+        """const stringType = ZodString.create in file fid: the static member of the file's own class."""
+        holder, member = getattr(self, "aliases", {}).get((fid, name), (None, None))
+        if holder is None or self.find_method is None:
+            return []
+        classes = [c for c in self.by_name.get(holder, ()) if self.syms[c][0] == fid and self.syms[c][2] in CLASSLIKE]
+        return list(self.find_method(classes[0], member)) if len(classes) == 1 else []
+
     def match(self, fid, cands, name, module, depth=0, seen=None):
         """import_match for JS/TS: cands defined in the module, or re-exported by it."""
         files = self.files(fid, module)
@@ -1221,7 +1245,7 @@ class JsModules:
                 elif module:
                     found = self.match(owner, cands if original == name else self.pool(original, kinds), original, module, depth + 1, seen)
                 else:  # exports.polish = first: the file's own first, whatever the kind of the other polish candidates
-                    found = [c for c in self.pool(original, self.TOP) if self.syms[c][0] == owner]
+                    found = [c for c in self.pool(original, self.TOP) if self.syms[c][0] == owner] or self.aliased(owner, original)
                 chosen += [c for c in found if c not in chosen]
             if chosen:
                 return chosen

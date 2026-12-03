@@ -102,7 +102,7 @@ Indexing and search run on your machine: analysis never imports your modules, ne
 |---|---|
 | **8 languages + SQL** | PHP, Python, JavaScript, TypeScript, Go, Dart, Java and Swift, each [measured call by call against its compiler](#languages) with no wrong high-confidence edge; Kotlin declarations for Flutter apps; SQLite SQL resource maps |
 | **4 ways in** | `cg` command line, local dashboard, MCP server (15 tools), Claude Code / Codex skill |
-| **Scale** | The real Go SDK (2.2 million lines, 7,035 files) indexes in 52 s; a one-file change re-indexes in 9 s ([measurements](benchmarks/SCALING.md)) |
+| **Scale** | The real Go SDK (2.2 million lines, 7,078 files) indexes in 55 s; a one-file change re-indexes in 10 s ([measurements](benchmarks/SCALING.md)) |
 | **Zero services** | Free to use ([FSL-1.1-MIT](LICENSE.md)), no account, pinned dependencies, works offline once installed |
 
 <a id="when"></a>
@@ -193,20 +193,20 @@ The same engine is available as the MCP tool `cg_search` and in the dashboard se
 
 Every figure below comes from a receipt committed in [`benchmarks/`](benchmarks/) and the charts are regenerated from those files by [`tools/readme_charts.py`](tools/readme_charts.py). Failures and negative results are published with the rest.
 
-**Indexing scales to real SDKs, and staying current is cheap.** After the first index, code-graph re-parses only files whose content changed: on the 2.2-million-line Go SDK a one-file change is re-indexed in 9 s and an unchanged project is re-checked in 3 s. The Go SDK used to hit the 600-second limit; indexing import candidates by package brought it to 52 s with identical facts on the comparison subset ([details](benchmarks/SCALING.md#go-sdk-follow-up-13-november-2026)).
+**Indexing scales to real SDKs, and staying current is cheap.** After the first index, code-graph re-parses only files whose content changed: on the 2.2-million-line Go SDK a full index takes 55 s, a one-file change is re-indexed in 10 s and an unchanged project is re-checked in 3 s, with calls resolved from declared types in all eight languages ([details](benchmarks/SCALING.md)).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/scale-dark.svg">
-  <img src="docs/images/scale-light.svg" alt="Indexing time: full index from 0.4 s for 10,000 lines to 52.3 s for the 2.2-million-line Go SDK; re-index after a one-file change from 0.13 s to 9.2 s">
+  <img src="docs/images/scale-light.svg" alt="Indexing time: full index from 0.4 s for 10,000 lines to 55.3 s for the 2.2-million-line Go SDK; re-index after a one-file change from 0.13 s to 9.5 s">
 </picture>
 
 | Project | Lines | Files | Full index | Unchanged | One-file change | Peak memory | Query, text / hybrid |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Generated, 8 languages | 10,000 | 62 | 0.36 s | 0.11 s | 0.13 s | 60 MiB | 31 / 31 ms |
-| Generated, 8 languages | 100,110 | 623 | 2.49 s | 0.21 s | 0.42 s | 118 MiB | 50 / 51 ms |
-| Dart SDK 3.6 | 208,759 | 433 | 4.33 s | 0.19 s | 0.48 s | 143 MiB | 70 / 77 ms |
-| Generated, 8 languages | 1,000,091 | 6,226 | 26.99 s | 1.24 s | 3.58 s | 731 MiB | 209 / 234 ms |
-| Go SDK go1.27.4 | 2,233,479 | 7,035 | 52.31 s | 3.15 s | 9.16 s | 1,038 MiB | 814 / 1,037 ms |
+| Generated, 8 languages | 10,000 | 62 | 0.36 s | 0.09 s | 0.13 s | 64 MiB | 26 / 26 ms |
+| Generated, 8 languages | 100,110 | 623 | 2.67 s | 0.25 s | 0.55 s | 137 MiB | 45 / 49 ms |
+| Dart SDK 3.6 | 208,759 | 433 | 5.77 s | 0.22 s | 1.00 s | 192 MiB | 66 / 71 ms |
+| Generated, 8 languages | 1,000,091 | 6,226 | 28.85 s | 1.62 s | 5.16 s | 876 MiB | 235 / 250 ms |
+| Go SDK go1.27.4 | 2,242,676 | 7,078 | 55.34 s | 3.34 s | 9.52 s | 1,268 MiB | 778 / 996 ms |
 
 Single observations on macOS ARM64 with Python 3.13 on a running desktop; queries are medians of three warm samples of one query. The Dart SDK has 29 and the Go SDK 65 files the parser cannot fully read; code-graph marks them partial and abstains on them ([Dart](docs/DART.md#sdk-362-partial-file-diagnosis), [Go](docs/GO.md#sdk-grammar-investigation-13-november-2026)).
 
@@ -452,10 +452,10 @@ were compared with what the compiler itself binds, call by call, on real project
 | Dart | the Flutter framework, 2,900 files | 76.3% | 72.5% | 0 of 154,528 | generic inference, dot shorthands (`.circular(8)`: the type comes from the context), 17 files the parser cannot read |
 | Swift | Alamofire, 41 files, against `swiftc` | 80.9% | 56.2% | 0 of 687 | `$0` closure parameters, `.member` shorthands, generic results |
 | Go | go-chi/chi and spf13/cobra with tests, against `go/types` | 96.2% / 94.3% | 86.8% / 94.3% | 0 of 3,246 | function values, map and channel elements, generic results |
-| TypeScript | hono, 314 files, against `tsc` | 71.9% | 71.7% | 0 (5 on lines with nested `new`, checked right) | callback parameters typed by inference (`app.get('/', (c) => c.text())`), builder chains (zod: 19.1%) |
+| TypeScript | hono and zod with tests, against `tsc` | 86.8% / 66.4% | 74.5% / 65.8% | 0 of 8,879 | callback parameters typed by inference (`app.get('/', (c) => c.text())`), results of generic functions |
 | Python | rich and httpx with tests, against mypy | 94.6% / 73.0% | 83.3% / 66.2% | 0 of 4,618 | generic containers, module constants, values without a declared return type |
 | PHP | monolog and Slim with tests, against PHPStan | 92.1% / 80.4% | 91.7% / 78.4% | 0 of 4,620 | methods narrowed by `instanceof` to a sub-interface, values typed only by PHPDoc |
-| JavaScript | express and axios with tests, against `tsc --checkJs` | 98.3% / 91.4% | 97.9% / 86.6% | 0 of 2,563 | values built by factories and callbacks, objects extended at run time |
+| JavaScript | express and axios with tests, against `tsc --checkJs` | 97.6% / 90.2% | 97.3% / 82.7% | 0 of 4,124 | values built by factories and callbacks, objects extended at run time |
 | Dart ↔ Swift/Kotlin/Java | Flutter platform channels, matched by channel and method name | every literal `invokeMethod` with a handler | — (medium) | — | a channel or method name built at run time |
 | Dart navigation | Flutter named routes (`pushNamed`, `routes:`, `GoRoute`) | every literal route or route constant with a registered screen | — (medium) | — | a route name built at run time |
 

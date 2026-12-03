@@ -2,7 +2,7 @@
 
 Usage: python3 -I tools/readme_charts.py [--check]
 Reads benchmarks/search-retrieval-results.json (benchmarks/search_retrieval.py),
-benchmarks/scaling-1.7.0.json and benchmarks/scaling-go-1.8.json (benchmarks/scale.py), and writes
+benchmarks/scaling.json (benchmarks/scale.py), and writes
 docs/images/retrieval-{light,dark}.svg and docs/images/scale-{light,dark}.svg.
 With --check, exits 1 if the files on disk differ from a fresh rendering.
 """
@@ -13,8 +13,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 RESULTS = REPO / 'benchmarks/search-retrieval-results.json'
-SCALING = REPO / 'benchmarks/scaling-1.7.0.json'
-GO_FOLLOWUP = REPO / 'benchmarks/scaling-go-1.8.json'
+SCALING = REPO / 'benchmarks/scaling.json'
 OUTPUTS = {mode: REPO / f'docs/images/retrieval-{mode}.svg' for mode in ('light', 'dark')}
 SCALE_OUTPUTS = {mode: REPO / f'docs/images/scale-{mode}.svg' for mode in ('light', 'dark')}
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
@@ -85,18 +84,13 @@ def render(report, mode):
     return '\n'.join(out) + '\n'
 
 
-def scale_rows(scaling, followup):
-    """One row per completed workload, smallest first; the Go SDK uses the post-fix follow-up run."""
+def scale_rows(scaling):
+    """One row per completed workload, smallest first."""
     names = {'generated-10000': 'Generated, 8 languages', 'generated-100000': 'Generated, 8 languages',
              'generated-1000000': 'Generated, 8 languages', 'dart-sdk': 'Dart SDK 3.6 (real)', 'go-stdlib': 'Go SDK (real)'}
     result = []
     for workload in scaling['workloads']:
-        phases = (workload.get('measurement') or {}).get('phases')
-        if workload['label'] == 'go-stdlib':
-            assert followup['input_workload'] == 'scaling-1.7.0.json#go-stdlib'
-            phases, note = followup['measurement']['phases'], 'was > 600 s before the fix'
-        else:
-            note = ''
+        phases, note = (workload.get('measurement') or {}).get('phases'), ''
         if not phases:
             continue
         result.append(dict(name=names[workload['label']], lines=workload['input']['source_lines'],
@@ -105,9 +99,9 @@ def scale_rows(scaling, followup):
     return sorted(result, key=lambda row: row['lines'])
 
 
-def render_scale(scaling, followup, mode):
+def render_scale(scaling, mode):
     t = THEMES[mode]
-    data = scale_rows(scaling, followup)
+    data = scale_rows(scaling)
     left, top, row_h, bar_h, plot = 250, 96, 58, 14, 330
     width, height = left + plot + 150, top + row_h * len(data) + 40
     peak = max(row['full'] for row in data)
@@ -144,10 +138,10 @@ def render_scale(scaling, followup, mode):
 
 def main(argv):
     report = json.loads(RESULTS.read_text())
-    scaling, followup = json.loads(SCALING.read_text()), json.loads(GO_FOLLOWUP.read_text())
+    scaling = json.loads(SCALING.read_text())
     stale = []
     renders = [(path, render(report, mode)) for mode, path in OUTPUTS.items()]
-    renders += [(path, render_scale(scaling, followup, mode)) for mode, path in SCALE_OUTPUTS.items()]
+    renders += [(path, render_scale(scaling, mode)) for mode, path in SCALE_OUTPUTS.items()]
     for path, svg in renders:
         if '--check' in argv:
             if not path.exists() or path.read_text() != svg:

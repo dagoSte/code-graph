@@ -102,7 +102,7 @@ Indicizzazione e ricerca girano sul tuo computer: l’analisi non importa i tuoi
 |---|---|
 | **8 linguaggi + SQL** | PHP, Python, JavaScript, TypeScript, Go, Dart, Java e Swift, ciascuno [misurato chiamata per chiamata contro il suo compilatore](#languages) senza archi `high` sbagliati; dichiarazioni Kotlin per le app Flutter; mappe delle risorse SQLite SQL |
 | **4 modi di usarlo** | riga di comando `cg`, dashboard locale, server MCP (15 strumenti), skill per Claude Code e Codex |
-| **Scala** | Il Go SDK reale (2,2 milioni di righe, 7.035 file) si indicizza in 52 s; dopo la modifica di un file si aggiorna in 9 s ([misure](benchmarks/SCALING.md)) |
+| **Scala** | Il Go SDK reale (2,2 milioni di righe, 7.078 file) si indicizza in 55 s; dopo la modifica di un file si aggiorna in 10 s ([misure](benchmarks/SCALING.md)) |
 | **Nessun servizio** | Gratuito ([FSL-1.1-MIT](LICENSE.md)), nessun account, dipendenze fissate, funziona offline una volta installato |
 
 <a id="when"></a>
@@ -193,20 +193,20 @@ Lo stesso motore è disponibile come strumento MCP `cg_search` e nella barra di 
 
 Ogni cifra qui sotto viene da una ricevuta salvata in [`benchmarks/`](benchmarks/) e i grafici sono rigenerati da quei file con [`tools/readme_charts.py`](tools/readme_charts.py). Fallimenti e risultati negativi sono pubblicati insieme al resto.
 
-**L’indicizzazione regge SDK reali, e restare aggiornati costa poco.** Dopo il primo indice code-graph rianalizza solo i file il cui contenuto è cambiato: sul Go SDK da 2,2 milioni di righe la modifica di un file si reindicizza in 9 s e un progetto invariato si ricontrolla in 3 s. Il Go SDK superava il limite di 600 secondi; indicizzare per package i candidati degli import l’ha portato a 52 s, con fatti identici sul sottoinsieme di confronto ([dettagli](benchmarks/SCALING.md#go-sdk-follow-up-13-november-2026)).
+**L’indicizzazione regge SDK reali, e restare aggiornati costa poco.** Dopo il primo indice code-graph rianalizza solo i file il cui contenuto è cambiato: sul Go SDK da 2,2 milioni di righe l’indice completo richiede 55 s, la modifica di un file si reindicizza in 10 s e un progetto invariato si ricontrolla in 3 s, con le chiamate risolte dai tipi dichiarati in tutti e otto i linguaggi ([dettagli](benchmarks/SCALING.md)).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/scale-dark.svg">
-  <img src="docs/images/scale-light.svg" alt="Tempo di indicizzazione: indice completo da 0,4 s per 10.000 righe a 52,3 s per il Go SDK da 2,2 milioni di righe; reindicizzazione dopo la modifica di un file da 0,13 s a 9,2 s">
+  <img src="docs/images/scale-light.svg" alt="Tempo di indicizzazione: indice completo da 0,4 s per 10.000 righe a 55,3 s per il Go SDK da 2,2 milioni di righe; reindicizzazione dopo la modifica di un file da 0,13 s a 9,5 s">
 </picture>
 
 | Progetto | Righe | File | Indice completo | Nessuna modifica | Un file modificato | Picco di memoria | Richiesta, testo / ibrida |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Generato, 8 linguaggi | 10.000 | 62 | 0,36 s | 0,11 s | 0,13 s | 60 MiB | 31 / 31 ms |
-| Generato, 8 linguaggi | 100.110 | 623 | 2,49 s | 0,21 s | 0,42 s | 118 MiB | 50 / 51 ms |
-| Dart SDK 3.6 | 208.759 | 433 | 4,33 s | 0,19 s | 0,48 s | 143 MiB | 70 / 77 ms |
-| Generato, 8 linguaggi | 1.000.091 | 6.226 | 26,99 s | 1,24 s | 3,58 s | 731 MiB | 209 / 234 ms |
-| Go SDK go1.27.4 | 2.233.479 | 7.035 | 52,31 s | 3,15 s | 9,16 s | 1.038 MiB | 814 / 1.037 ms |
+| Generato, 8 linguaggi | 10.000 | 62 | 0,36 s | 0,09 s | 0,13 s | 64 MiB | 26 / 26 ms |
+| Generato, 8 linguaggi | 100.110 | 623 | 2,67 s | 0,25 s | 0,55 s | 137 MiB | 45 / 49 ms |
+| Dart SDK 3.6 | 208.759 | 433 | 5,77 s | 0,22 s | 1,00 s | 192 MiB | 66 / 71 ms |
+| Generato, 8 linguaggi | 1.000.091 | 6.226 | 28,85 s | 1,62 s | 5,16 s | 876 MiB | 235 / 250 ms |
+| Go SDK go1.27.4 | 2.242.676 | 7.078 | 55,34 s | 3,34 s | 9,52 s | 1.268 MiB | 778 / 996 ms |
 
 Osservazioni singole su macOS ARM64 con Python 3.13 su un desktop in uso; le richieste sono mediane di tre campioni a cache calda di una sola richiesta. Il Dart SDK ha 29 file e il Go SDK 65 che il parser non legge del tutto; code-graph li segna come parziali e su di loro si astiene ([Dart](docs/DART.md#sdk-362-partial-file-diagnosis), [Go](docs/GO.md#sdk-grammar-investigation-13-november-2026)).
 
@@ -452,10 +452,10 @@ sono stati confrontati, chiamata per chiamata e su progetti reali, con ciò che 
 | Dart | il framework Flutter, 2.900 file | 76,3% | 72,5% | 0 su 154.528 | inferenza dei generici, scorciatoie col punto (`.circular(8)`: il tipo viene dal contesto), 17 file che il parser non legge |
 | Swift | Alamofire, 41 file, contro `swiftc` | 80,9% | 56,2% | 0 su 687 | parametri `$0` delle closure, scorciatoie `.membro`, risultati generici |
 | Go | go-chi/chi e spf13/cobra con i test, contro `go/types` | 96,2% / 94,3% | 86,8% / 94,3% | 0 su 3.246 | valori funzione, elementi di map e channel, risultati generici |
-| TypeScript | hono, 314 file, contro `tsc` | 71,9% | 71,7% | 0 (5 su righe con `new` annidati, verificati giusti) | parametri delle callback tipati per inferenza (`app.get('/', (c) => c.text())`), catene di builder (zod: 19,1%) |
+| TypeScript | hono e zod con i test, contro `tsc` | 86,8% / 66,4% | 74,5% / 65,8% | 0 su 8.879 | parametri delle callback tipati per inferenza (`app.get('/', (c) => c.text())`), risultati di funzioni generiche |
 | Python | rich e httpx con i test, contro mypy | 94,6% / 73,0% | 83,3% / 66,2% | 0 su 4.618 | contenitori generici, costanti di modulo, valori senza tipo di ritorno dichiarato |
 | PHP | monolog e Slim con i test, contro PHPStan | 92,1% / 80,4% | 91,7% / 78,4% | 0 su 4.620 | metodi ristretti da `instanceof` a una sotto-interfaccia, valori tipati solo dal PHPDoc |
-| JavaScript | express e axios con i test, contro `tsc --checkJs` | 98,3% / 91,4% | 97,9% / 86,6% | 0 su 2.563 | valori costruiti da factory e callback, oggetti estesi a runtime |
+| JavaScript | express e axios con i test, contro `tsc --checkJs` | 97,6% / 90,2% | 97,3% / 82,7% | 0 su 4.124 | valori costruiti da factory e callback, oggetti estesi a runtime |
 | Dart ↔ Swift/Kotlin/Java | canali di piattaforma Flutter, abbinati per nome del canale e del metodo | ogni `invokeMethod` letterale con un gestore | — (medium) | — | un nome di canale o di metodo costruito a runtime |
 | Navigazione Dart | route con nome di Flutter (`pushNamed`, `routes:`, `GoRoute`) | ogni route letterale o costante con una schermata registrata | — (medium) | — | un nome di route costruito a runtime |
 

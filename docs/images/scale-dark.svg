@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="730" height="426" viewBox="0 0 730 426" role="img" aria-labelledby="st sd" font-family="-apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, Helvetica, Arial, sans-serif">
 <title id="st">Indexing time: full index and re-index after a one-file change</title>
-<desc id="sd">Generated, 8 languages, 10,000 lines: full 0.4 s, one-file change 0.13 s; Generated, 8 languages, 100,110 lines: full 2.5 s, one-file change 0.42 s; Dart SDK 3.6 (real), 208,759 lines: full 4.3 s, one-file change 0.48 s; Generated, 8 languages, 1,000,091 lines: full 27.0 s, one-file change 3.58 s; Go SDK (real), 2,233,479 lines: full 52.3 s, one-file change 9.16 s</desc>
+<desc id="sd">Generated, 8 languages, 10,000 lines: full 0.4 s, one-file change 0.13 s; Generated, 8 languages, 100,110 lines: full 2.7 s, one-file change 0.55 s; Dart SDK 3.6 (real), 208,759 lines: full 5.8 s, one-file change 1.00 s; Generated, 8 languages, 1,000,091 lines: full 28.9 s, one-file change 5.16 s; Go SDK (real), 2,242,676 lines: full 55.3 s, one-file change 9.52 s</desc>
 <rect width="730" height="426" rx="12" fill="#1a1a19"/>
 <text x="24" y="34" font-size="16" font-weight="600" fill="#f0efec">Indexing time (seconds)</text>
 <text x="24" y="56" font-size="12.5" fill="#c3c2b7">macOS ARM64, Python 3.13 · no source executed · re-indexing parses only the changed file</text>
@@ -16,29 +16,28 @@
 <text x="261.0" y="124" font-size="11.5" fill="#f0efec">0.13 s</text>
 <text x="24" y="166" font-size="13" font-weight="600" fill="#f0efec">100,110 lines</text>
 <text x="24" y="183" font-size="11.5" fill="#c3c2b7">Generated, 8 languages · 623 files</text>
-<rect x="250" y="154" width="15.7" height="14" rx="3" fill="#3987e5"/>
-<text x="273.7" y="165" font-size="11.5" fill="#f0efec">2.5 s</text>
-<rect x="250" y="171" width="3.0" height="14" rx="3" fill="#d95926"/>
-<text x="261.0" y="182" font-size="11.5" fill="#f0efec">0.42 s</text>
+<rect x="250" y="154" width="15.9" height="14" rx="3" fill="#3987e5"/>
+<text x="273.9" y="165" font-size="11.5" fill="#f0efec">2.7 s</text>
+<rect x="250" y="171" width="3.3" height="14" rx="3" fill="#d95926"/>
+<text x="261.3" y="182" font-size="11.5" fill="#f0efec">0.55 s</text>
 <text x="24" y="224" font-size="13" font-weight="600" fill="#f0efec">208,759 lines</text>
 <text x="24" y="241" font-size="11.5" fill="#c3c2b7">Dart SDK 3.6 (real) · 433 files</text>
-<rect x="250" y="212" width="27.3" height="14" rx="3" fill="#3987e5"/>
-<text x="285.3" y="223" font-size="11.5" fill="#f0efec">4.3 s</text>
-<rect x="250" y="229" width="3.1" height="14" rx="3" fill="#d95926"/>
-<text x="261.1" y="240" font-size="11.5" fill="#f0efec">0.48 s</text>
+<rect x="250" y="212" width="34.4" height="14" rx="3" fill="#3987e5"/>
+<text x="292.4" y="223" font-size="11.5" fill="#f0efec">5.8 s</text>
+<rect x="250" y="229" width="6.0" height="14" rx="3" fill="#d95926"/>
+<text x="264.0" y="240" font-size="11.5" fill="#f0efec">1.00 s</text>
 <text x="24" y="282" font-size="13" font-weight="600" fill="#f0efec">1,000,091 lines</text>
 <text x="24" y="299" font-size="11.5" fill="#c3c2b7">Generated, 8 languages · 6,226 files</text>
-<rect x="250" y="270" width="170.3" height="14" rx="3" fill="#3987e5"/>
-<text x="428.3" y="281" font-size="11.5" fill="#f0efec">27.0 s</text>
-<rect x="250" y="287" width="22.6" height="14" rx="3" fill="#d95926"/>
-<text x="280.6" y="298" font-size="11.5" fill="#f0efec">3.58 s</text>
-<text x="24" y="340" font-size="13" font-weight="600" fill="#f0efec">2,233,479 lines</text>
-<text x="24" y="357" font-size="11.5" fill="#c3c2b7">Go SDK (real) · 7,035 files</text>
-<text x="24" y="373" font-size="11.5" fill="#c3c2b7">was &gt; 600 s before the fix</text>
+<rect x="250" y="270" width="172.1" height="14" rx="3" fill="#3987e5"/>
+<text x="430.1" y="281" font-size="11.5" fill="#f0efec">28.9 s</text>
+<rect x="250" y="287" width="30.8" height="14" rx="3" fill="#d95926"/>
+<text x="288.8" y="298" font-size="11.5" fill="#f0efec">5.16 s</text>
+<text x="24" y="340" font-size="13" font-weight="600" fill="#f0efec">2,242,676 lines</text>
+<text x="24" y="357" font-size="11.5" fill="#c3c2b7">Go SDK (real) · 7,078 files</text>
 <rect x="250" y="328" width="330.0" height="14" rx="3" fill="#3987e5"/>
-<text x="588.0" y="339" font-size="11.5" fill="#f0efec">52.3 s</text>
-<rect x="250" y="345" width="57.8" height="14" rx="3" fill="#d95926"/>
-<text x="315.8" y="356" font-size="11.5" fill="#f0efec">9.16 s</text>
+<text x="588.0" y="339" font-size="11.5" fill="#f0efec">55.3 s</text>
+<rect x="250" y="345" width="56.7" height="14" rx="3" fill="#d95926"/>
+<text x="314.7" y="356" font-size="11.5" fill="#f0efec">9.52 s</text>
 <line x1="250" y1="92" x2="250" y2="376" stroke="#3a3a37" stroke-width="1"/>
 <text x="24" y="402" font-size="11" fill="#c3c2b7">Single observations on a running desktop. Peak memory, query times and limits: benchmarks/SCALING.md.</text>
 </svg>

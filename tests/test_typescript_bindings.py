@@ -16,7 +16,7 @@ spec.loader.exec_module(cg)
 class TypeScriptBindings(unittest.TestCase):
     def index(self, files):
         temp = tempfile.TemporaryDirectory(prefix='cg-ts-'); self.addCleanup(temp.cleanup)
-        root = Path(temp.name)
+        root = self.root = Path(temp.name)
         for path, text in files.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True); (root / path).write_text(text)
         with contextlib.redirect_stdout(io.StringIO()):
@@ -106,6 +106,40 @@ class JavaScriptImports(TypeScriptBindings):
                             'function check() { const s = new Store(); s.get(1); const f = new FormData(); f.append(); }\nmodule.exports = check;\n'})
         self.assertEqual({b for a, b, c in edges if a == 'run' and c == 'high'}, {'Manager.constructor', 'Manager.use'})
         self.assertEqual({b for a, b, c in edges if a == 'check' and c != 'low'}, {'Store.constructor', 'Store.get'})   # FormData is the global
+
+
+class SchemaBuilders(TypeScriptBindings):
+    FILES = {'src/types.ts': 'export class Schema {\n  parse(x: unknown) { return x }\n}\n'
+                             'export class Str extends Schema {\n'
+                             '  static create = (): Str => { return new Str() }\n'
+                             '  min(n: number) { return this.check(n) }\n'
+                             '  check(n: number): Str { return this }\n'
+                             '  async later() { return this }\n'
+                             '}\n'
+                             'const stringType = Str.create;\nexport { stringType as string };\n',
+             'src/index.ts': 'export * from "./types";\n',
+             'src/use.ts': 'import * as z from "./index";\n'
+                           'export function run() {\n  const s = z.string().min(2);\n  s.parse(1);\n  z.string().later();\n}\n'}
+
+    def test_exported_static_member_alias_and_its_result_chain(self):
+        edges = self.index(self.FILES)
+        run = {(b, c) for a, b, c in edges if a == 'run'}
+        self.assertIn(('Str.create', 'high'), run)      # z.string(): stringType = Str.create, exported as string
+        self.assertIn(('Str.min', 'high'), run)         # ...whose declared result is Str
+        self.assertIn(('Schema.parse', 'high'), run)    # min() returns this.check(), declared Str: parse is inherited
+        self.assertIn(('Str.later', 'high'), run)
+
+    def test_function_under_a_type_assertion_is_a_function(self):
+        # the grammar reads some generic arrows (`= <T>(x: T) => x`) the same way: a type assertion around the function
+        edges = self.index({'src/hooks.ts': "import { update } from './render'\n"
+                            'export const useStore = <any>function (x: number) {\n  const update = () => x\n  return x\n}\n'
+                            'export function useState() { update() }\n',
+                            'src/render.ts': 'export const update = () => 1\n'})
+        # useStore is a function, so its local update stays inside it: useState() calls the imported update
+        with contextlib.closing(cg.connect(str(self.root))) as db:
+            targets = set(db.execute('SELECT f.path,e.conf FROM edges e JOIN symbols s ON s.id=e.callee_id '
+                                     'JOIN files f ON f.id=s.file_id JOIN symbols c ON c.id=e.caller_id WHERE c.name=?', ('useState',)))
+        self.assertEqual(targets, {('src/render.ts', 'high')})
 
 
 if __name__ == '__main__':

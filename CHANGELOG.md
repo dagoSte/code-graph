@@ -16,12 +16,12 @@ reviewed before the first commit; Git history starts with 1.1.1.
   |---|---|---:|
   | Java | Apache Commons Lang, jsoup (javac) | 99.0%, 99.1% |
   | Dart | a Flutter app, the Flutter framework (Dart analyzer) | 98.7%, 76.3% |
-  | JavaScript | express, axios (`tsc --checkJs`) | 98.3%, 91.4% |
+  | JavaScript | express, axios (`tsc --checkJs`) | 97.6%, 90.2% |
   | Go | chi, cobra (go/types) | 96.2%, 94.3% |
   | Python | rich, httpx (mypy) | 94.6%, 73.0% |
   | PHP | monolog, Slim (PHPStan) | 92.1%, 80.4% |
   | Swift | Alamofire (swiftc) | 80.9% |
-  | TypeScript | hono, zod (tsc) | 71.9%, 19.1% |
+  | TypeScript | hono, zod (tsc) | 86.8%, 66.4% |
 
   Details per language: [JAVA](docs/JAVA.md), [DART](docs/DART.md), [GO](docs/GO.md), [SWIFT](docs/SWIFT.md).
 - **`high` means one possible target.** A call through an interface, or to a method overridden in the
@@ -29,7 +29,11 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Declared types win.** A declared parameter, property or field type is kept when a value is assigned
   to it; a dotted Python base (`urllib.request.Request`) resolves through its module; an ES or CommonJS
   module sees only what it declares, imports or requires, so `new Response()` is the runtime's global.
-- **Values returned by calls keep their class** in Python and TypeScript, also through `with X() as x`.
+- **Values returned by calls keep their class** in Python and TypeScript, also through `with X() as x`, through a
+  method that returns `this` or a call on `this` without writing a type, and through a module member that is a
+  class's static factory (`const stringType = ZodString.create`, exported as `string`: `z.string().min(2)`).
+- **A function under a type assertion is a function**: `const f = <T>(x: T) => ...`, which the grammar can read
+  as `<T>` applied to the arrow, keeps its own scope.
 - **Newer syntax is read.** Dart dot shorthands (`.circular(8)`), null-aware elements (`[?a]`) and
   `x.m<T>(a)`; Swift `@unchecked`, `any`, `nonisolated(unsafe)`, `.success(())`, typed throws and `#if`
   inside types. A form the grammar lacks is hidden from it with every byte in place, only when that makes
@@ -47,7 +51,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Source folders named `storage`, `cache`, `build`, `dist`, `coverage` or `env`** are indexed inside
   `lib`, `src`, `Sources`, `pkg`, `internal` or `test(s)`; at the project root they are still skipped.
 - **The READMEs** show what each language links and how to read `high`, `medium` and unlinked calls.
-  Index format 1.7.0: existing indexes are rebuilt.
+  Index format 1.7.1: existing indexes are rebuilt.
 
 **1.9.0 — locate, readable answers, Django scale, a full guide and field fixes**
 

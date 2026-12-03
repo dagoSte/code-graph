@@ -11,13 +11,23 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.7.0"
+INDEX_VERSION = "1.7.1"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
 LANG_BY_EXT = _LANGUAGE_REGISTRY["LANG_BY_EXT"]
 DEF_TYPES = {family: adapter["DEFINITIONS"] for family, adapter in LANGUAGE_ADAPTERS.items()}
 CLASSLIKE = _LANGUAGE_REGISTRY["CLASSLIKE"]
+
+
+def declared_value(node):
+    """The value of a declaration, through the grammar's misreading of a generic arrow function:
+    `const f = <T>(x: T) => x` in a .ts file parses as a type assertion `<T>` applied to the arrow."""
+    value = node.child_by_field_name("value") if node is not None else None
+    if value is not None and value.type == "type_assertion" and value.named_children \
+            and value.named_children[-1].type in ("arrow_function", "function_expression", "function"):
+        return value.named_children[-1]
+    return value
 fam = _LANGUAGE_REGISTRY["fam"]
 txt = _LANGUAGE_REGISTRY["txt"]
 last_seg = _LANGUAGE_REGISTRY["last_seg"]
@@ -170,7 +180,7 @@ class Extractor:
             if kind:
                 name = txt(n.child_by_field_name("name"))
             elif self.f == "js" and t == "variable_declarator":
-                v = n.child_by_field_name("value")
+                v = declared_value(n)
                 if v is not None and v.type in ("arrow_function", "function_expression", "function", "class"):
                     kind = "class" if v.type == "class" else "function"
                     name = txt(n.child_by_field_name("name"))
@@ -192,7 +202,7 @@ class Extractor:
                         last_seg(lt.replace("prototype.", "")).strip("'\"")
                     kind = "class"
             elif self.f == "js" and t in ("public_field_definition", "field_definition"):
-                v = n.child_by_field_name("value")
+                v = declared_value(n)
                 if v is not None and v.type in ("arrow_function", "function_expression"):
                     kind, name = "method", txt(n.child_by_field_name("name") or n.child_by_field_name("property"))
             if kind and name:
@@ -243,9 +253,11 @@ class Extractor:
                     if self.f in ("python", "js"):
                         returns = n.child_by_field_name("return_type")
                         if returns is None and n.type in ("variable_declarator", "public_field_definition", "field_definition"):
-                            value = n.child_by_field_name("value")
+                            value = declared_value(n)
                             returns = value.child_by_field_name("return_type") if value is not None else None
                         written = txt(returns).lstrip(":").strip() if returns is not None else ""
+                        if not written and self.f == "js" and cls is not None:
+                            written = self.returned_spec(n, cls)   # min() { return this._addCheck(...) }: no type written
                         if written:
                             self.observations.append(dict(owner=sidx, kind="ret", callee=written[:160], line=n.start_point[0] + 1,
                                                           value="", value_kind="return_type"))
@@ -293,10 +305,58 @@ class Extractor:
                 return part
         return None
 
+    FUNCTION_NODES = ("function_declaration", "function_expression", "arrow_function", "method_definition", "function",
+                      "generator_function_declaration", "generator_function", "class_declaration", "class")
+
+    def returned_spec(self, n, cls):
+        """A JS/TS method without a written return type: the one spec every `return` gives, when each returns `this`,
+        `new X(...)` or a call on `this` (`return this._addCheck(...)`); async methods and generators are left out."""
+        value = declared_value(n)
+        function = value if n.type != "method_definition" and value is not None else n
+        if re.match(r"\s*(?:(?:static|public|private|protected|override|readonly)\s+)*(?:async\b|\*)", txt(function)[:200]):
+            return ""
+        body = function.child_by_field_name("body")
+        if body is None or function.type == "generator_function":
+            return ""
+        if body.type != "statement_block":   # () => this.x(): the expression is the result
+            returned = [body]
+        else:
+            returned, stack = [], list(body.named_children)
+            while stack:
+                node = stack.pop()
+                if node.type in self.FUNCTION_NODES:
+                    continue
+                if node.type in ("yield_expression",):
+                    return ""
+                if node.type == "return_statement":
+                    returned.append(next((c for c in node.named_children if c.type != "comment"), None))
+                    continue
+                stack.extend(node.named_children)
+        specs = set()
+        for expression in returned:
+            if expression is None:
+                return ""
+            inner = expression
+            while inner.type in ("parenthesized_expression", "as_expression", "satisfies_expression", "non_null_expression") \
+                    and inner.named_children:
+                inner = inner.named_children[0]
+            if inner.type == "this":
+                specs.add(self.syms[cls]["name"])
+            elif inner.type == "new_expression":
+                specs.add(self.new_type(inner) or "")
+            elif inner.type == "call_expression":
+                fn = inner.child_by_field_name("function")
+                holder = fn.child_by_field_name("object") if fn is not None and fn.type == "member_expression" else None
+                specs.add(self.spec_of(inner, None, cls) or "" if holder is not None and holder.type == "this" else "")
+            else:
+                return ""
+        specs.discard(None)
+        return specs.pop() if len(specs) == 1 and "" not in specs and not next(iter(specs)).startswith("__builtin__") else ""
+
     def param_types(self, n, sidx, cls):
         p = n.child_by_field_name("parameters")
         if p is None:
-            v = n.child_by_field_name("value")
+            v = declared_value(n)
             p = v.child_by_field_name("parameters") if v is not None else None
         if p is None:
             return
@@ -1290,6 +1350,9 @@ class Extractor:
                     receiver = txt(obj)   # Color.parse(...): a class
                 else:
                     receiver = self.spec_of(obj, func, cls, depth + 1)
+                    if receiver is None and self.f == "js" and obj.type == "identifier" and not self.is_shadowed(txt(obj), func) \
+                            and txt(obj) not in self.vtypes.get(func, {}):
+                        receiver = "@" + txt(obj)   # z.string(): z may be an imported module; checked at resolve time
                 return "ret:" + receiver + "#" + txt(attr) if receiver else None
         return None
 
@@ -1354,7 +1417,7 @@ class Extractor:
             return None, None
         p = n.child_by_field_name("parameters")
         if p is None:
-            v = n.child_by_field_name("value")
+            v = declared_value(n)
             p = v.child_by_field_name("parameters") if v is not None else None
             if p is None and v is not None:
                 p = v.child_by_field_name("parameter")
@@ -2483,6 +2546,8 @@ def resolve(db):
     def returned_class(sid, owner_class):
         """The project class a function or method declares it returns: `-> Text`, `: Promise<Repo>`, `-> Self`."""
         text = returns.get(sid, '').strip().strip('"\'')
+        if text.startswith("ret:"):   # inferred from the method's returns: follow it like a call's result
+            return spec_class(file_of[sid], text)
         for wrapper in (r"^(?:typing\.)?Optional\[(.+)\]$", r"^Promise<(.+)>$", r"^(?:typing\.)?Awaitable\[(.+)\]$",
                         r"^(?:typing\.)?Coroutine\[.*,\s*(.+)\]$"):
             match = re.match(wrapper, text)
@@ -2492,6 +2557,9 @@ def resolve(db):
         if len(parts) != 1:
             return None
         text = parts[0].strip('"\'')
+        generic = re.fullmatch(r"([A-Za-z_][\w.]*)<.*>", text)
+        if generic and fam(langs[file_of[sid]]) == "js":
+            text = generic.group(1)   # ZodObject<T, "strip">: an instance of the class ZodObject
         if not re.fullmatch(r"[A-Za-z_][\w.]*", text):
             return None   # generics, unions, tuples: not followed
         if text in ("Self", "typing.Self", "this") or (owner_class is not None and text == syms[owner_class][1]):
@@ -2514,7 +2582,17 @@ def resolve(db):
         else:
             body = spec[4:]
             receiver, hash_, method = body.rpartition("#")
-            if hash_:
+            if hash_ and receiver.startswith("@"):
+                # z.string(): z is the module imported as a namespace (or its default); the member's declared result
+                binding = js_class_imports.get((fid, receiver[1:]))
+                modules_now = js_holder.get("js") or JsModules(db, syms, by_name, bindings, find_method)
+                js_holder["js"] = modules_now
+                found_members, _ = modules_now.module_call(fid, method, f"{binding[0]}:{binding[1]}") if binding else ([], None)
+                if len(found_members) == 1:
+                    member = found_members[0]
+                    parent = syms[member][3]
+                    found = returned_class(member, parent if parent is not None and syms[parent][2] in CLASSLIKE else None)
+            elif hash_:
                 owner = spec_class(fid, receiver, depth + 1)
                 methods = find_method(owner, method) if owner is not None else []
                 if len(methods) == 1:
@@ -2552,7 +2630,7 @@ def resolve(db):
         ks = [k for k in classes_by_name.get(last_seg(raw), []) if fam(langs[file_of[k]]) == fam(langs[fid])]
         if binding:
             ks = import_match(fid, ks, last_seg(raw), binding[1])
-        elif fam(langs[fid]) == "js" and (fid, raw) in js_class_imports:
+        elif fam(langs[fid]) == "js" and js_class_imports.get((fid, raw), ("ns",))[0] != "ns":
             # import X from './x' / const X = require('./x'): the module's default export, or its class of that name
             kind, spec = js_class_imports[(fid, raw)]
             modules_now = js_holder.get("js") or JsModules(db, syms, by_name, bindings, find_method)

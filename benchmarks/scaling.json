@@ -8,33 +8,44 @@
     "machine": "arm64"
   },
   "engine_files": {
-    "agent_queries.py": "24256c4910917041e6b0764a571dd718e9e593485f484a4b20f3c58e80170649",
-    "agents.py": "f0a3d7faa457b42fab4008f4e542088c045b947f9fc065d7e5c7eab9d664be15",
-    "architecture.py": "473c6cce28ee1e7390c10ef68d3ecbc0888b309a4cadf72e4378e9a8cb075db7",
+    "agent_queries.py": "e4e906d9b0f4fa42b144a841fdb8613fa511077f2e253db75f1c66eaae6147e2",
+    "agents.py": "9093f0bc17f93e9a021301e82d70f64c481cdc0821be460a4f33247e971d210a",
+    "architecture.py": "92edd450953d341fd97d9578bff8dd9a85e149b212998583fe72b4762aa6b71a",
     "catalog.py": "4ed3e6276d5ff11fa23947ea412b4a073e7daaba882cd72b5d10310bba563be6",
-    "cg.py": "89337eee72d1e12e3659f35ec6085cafc335ff0f8afe70754a3b22e2043c1cb9",
-    "change_analysis.py": "69f1c5e2d4415126cb63abe477ec26b8227f13796b6d62d3066b66e5b8d62000",
-    "change_flow.py": "e34a7e3a357dfac98c70564ab559c46331011187a3cdd96b198a30ef339d60a1",
+    "cg.py": "289913d79ec7ee340c31aa70b2c5736e56919c4c674268c947969c273be5fa45",
+    "change_analysis.py": "bf7f01bcf3a65eeb4a88ad0efc0ca6e53e104b16b397df76b137fa43d770c40c",
+    "change_flow.py": "36354d86b98fbe7a53b5bae1b53651766b641cc62c6e7cf753df555d1c042955",
     "change_tests.py": "7ff24aee00eeee003fdc8e6850693daa90c523559b54faf918fb6fc0b68db9ab",
-    "checks.py": "a3bfec6f972d3e24776d6f35fa7135f4cd714a1b13f90ca2e3ced53e13b3506e",
-    "entrypoints.py": "f5951f9a28ef30cc8d8b7858ef7fa51f6cdc0a27a25e0d68e9dad10f23d6ac95",
-    "evidence.py": "e8b5b2e436cf1efb6a145d7fdb3c01ecbf4e9a4729851f4a6ff171e1b23cd04e",
-    "feature_packets.py": "9991c063711434b406fea9337b0256e4184462be19ca947f41079e4ea1a00fc4",
-    "features.py": "c2d4176d97399524da6d1bbc077b4d15e2fa370994d13cc1036968d7b1cc9af7",
-    "language_adapters.py": "52d5f6b3cd42006c931b183d1ded287dba7361be01c30dff28304b0bc982bbbd",
-    "language_dart.py": "e4a4865e378b038741648be6cfa11b956e5368d707e5a0e4c0ae10b66258a944",
-    "language_go.py": "9cc107faaf64c7549642c9ede3fdccde8caa2d333c80421ac4053e3264d163db",
-    "language_java.py": "b0d9d717c42b30735d14986735ceaa348fa288d42af107cc86504cb6a05bea65",
-    "language_javascript.py": "89c2a679ce1a2cfd694298808a7b70e0c520072a7b2b37e57a1ea80f57a7d793",
+    "channel_links.py": "b79eae35b48e442472ccb6247f1eb02c313e109467dd192ee0c32370ed09fe4c",
+    "checks.py": "6663658bf19ca12eedcf8f0b9c99a2f3dbdfd8088399ae87a58c50464039b67b",
+    "entrypoints.py": "c59d5b794b95dd215957219ece9b56c97a397bcd97092175c6af5f8dd3a0682f",
+    "evidence.py": "b2219dbc4a5ca72c88dd4fb977b7f29a2a6dc0fe09d3b38c590d649e96ce34d0",
+    "feature_packets.py": "e735e9bf888b54b774cfeb5ed5a38776c1b351fd3d4c552bda43e80818a876ff",
+    "features.py": "46e60c5907e15efb83da098d8de4e1d9e925dd08a1c2ad11098b306799b96d7a",
+    "flutter_routes.py": "887af30fdbdc7103421ca8f4fbfc9b3097896c7a92bef5e768f9850c40b47b18",
+    "functional_map.py": "15bf22eafe4b816c8fa937893773f8a92d94229d04b6edc0d1116f7773c88929",
+    "http_links.py": "7d079cb8d0a7fa7766187c492690639eb535767d6f308cacee979b2d0d4983d3",
+    "language_adapters.py": "56b3c6986690be4f25cfec3dae9e14ba3e9bc1f4a6626ee649b101fca34fb1e8",
+    "language_dart.py": "8a89d82972fdc0485bd5075ecc40e80f137faa9adab2f0879d54fd0c3aa8f8ca",
+    "language_go.py": "e8c32d77c787e57fcc93820f5a8b2e4433d67ffeb62d36661a544a718c3a6cd7",
+    "language_java.py": "ec192214430f6f088df9b04908a8c9d5764d7962116d9e2085c2d2300dc6f2ea",
+    "language_javascript.py": "4e6fffad6daac58d240eef134ff7c7b6181c611d20121cbd9035e875fc60e489",
+    "language_kotlin.py": "beeaf6f5da53a6150a20cda04d5b33ac021ffbe12cece24372812a76f089117e",
     "language_php.py": "3b922d91ecd182203c27e3fc63da0cb62969946aecf59ce6e41e17c8525d3f0a",
-    "language_python.py": "45f6328397214ced820bd2ac16594d8c5d7282a5442668be84040104dae7f19b",
-    "language_sql.py": "8f47857e066a878fa9b093e968b477e9df52997cd3890ec5e581dbc6267834a8",
-    "language_swift.py": "54a073223e1ac5d3c28033bfc59cbcaf3d2d910dcb8b02c168713bbceb09305c",
-    "mcp_server.py": "da6e175f7bb431fe7f2cbf3f3c56c1a5edcf785eb79f97b9860690b76a6d25b4",
-    "project_data.py": "4c426220b00f33a0952d34320a1f286e7430259d60d0c3f6154878442c099108",
-    "search.py": "fb2d7ac5ffb7210e6aa12b93dddecc5b7480c6f6699b1d1b4b7aeb59ce9eb496",
-    "source_windows.py": "20bed3fe0ba5d8a242fd81d69f97a47b9d7e946ef0f2f591f3d665dcfb23df79",
-    "workbench.py": "be716c0dbfe92b33f33901b7f5175cd857ed375973a5b9b7fa228a43c0bad358"
+    "language_python.py": "b93756abcdb310ad7033e52a65781053030b981871a4494e79a725a52edada08",
+    "language_sql.py": "948ea7acfa7f9a2911c0d6ab4361f7288865a33d8e7723187117337b3c6fd7ca",
+    "language_swift.py": "42d7d415efec2ec0f8ee5567c7f6ea5f7ff72cfc5bdc0b8aed73b6f3a2d36c94",
+    "locate.py": "6d3d22ca31e0e1735b8543f99e7d4c06e3a8f8b38aab971a04805d65706ea732",
+    "mcp_server.py": "9cb63032a171271a77d9e8cbe1cd23114a0d5478926045348acd9bbd1c41e61b",
+    "project_data.py": "0718cfe873efddc8f4ed3b8bcc49c3f536cc384e788a4317474b719c6f4f29e4",
+    "search.py": "7934ce0d007a925e03801e6a033a9153b86b6eb3ca0d5ef18388da2f0c1ae931",
+    "security_checks.py": "461425d3310910f6103b6bf4be0fdd71338e7949242483de40a2424e2ff7593b",
+    "source_windows.py": "fc461d888ada991aae2b3a3c248fe95ded82412bb6758dd7d2db49c1b6e6a2ba",
+    "start.py": "93d2af38d1fdfa6b863904c8e0bdcf25d3586eb44e3759057d0786e89acd3e1f",
+    "summaries.py": "dd9e287386d04e9d31cbe4422f0412367e4e35996baf3e633ee6ba4eb28d5f7b",
+    "test_commands.py": "8dd4ffb28e6b3251065f16105101f97fa94ab2c8042933492775208a5cc79fab",
+    "usage_guide.py": "426dc032e54cb50fe339a606d156be9f6f338f9bbb3e775a69756dcb5dbd2d8a",
+    "workbench.py": "2b6a69407915aa23f639a4852435969a23eb4ab1478bb30d84be1760308f97ef"
   },
   "methodology": "One full/noop/incremental index per frozen workload; three warm query samples. Constructor counting is instrumented. No cache flush or statistical significance claim.",
   "workloads": [
@@ -44,7 +55,7 @@
       "target_lines": 10000,
       "actual_source_lines": 10000,
       "expected": {
-        "definitions": 3328,
+        "definitions": 3048,
         "calls": 2145,
         "resolved_calls": 2145
       },
@@ -58,12 +69,12 @@
       "measurement": {
         "phases": {
           "full": {
-            "seconds": 0.3624,
+            "seconds": 0.3598,
             "parsed_files": 62,
-            "content_revision": "73d166de10aa180bc20b6cdcb93641dc57d37909d5d528dd6b59fac763368e96",
+            "content_revision": "1dedaf80c5ae879e19da796436d637490b87b98cd2e5b3fd0786472032b32026",
             "counts": {
               "files": 62,
-              "definitions": 3328,
+              "definitions": 3048,
               "calls": 2145,
               "resolved_calls": 2145,
               "partial_files": 0,
@@ -80,12 +91,12 @@
             }
           },
           "noop": {
-            "seconds": 0.1055,
+            "seconds": 0.0886,
             "parsed_files": 0,
-            "content_revision": "73d166de10aa180bc20b6cdcb93641dc57d37909d5d528dd6b59fac763368e96",
+            "content_revision": "1dedaf80c5ae879e19da796436d637490b87b98cd2e5b3fd0786472032b32026",
             "counts": {
               "files": 62,
-              "definitions": 3328,
+              "definitions": 3048,
               "calls": 2145,
               "resolved_calls": 2145,
               "partial_files": 0,
@@ -102,12 +113,12 @@
             }
           },
           "one_file_change": {
-            "seconds": 0.1283,
+            "seconds": 0.1333,
             "parsed_files": 1,
-            "content_revision": "959a97c4614ae545a9568f5d472620df542cb2a16c3e28df631c87b0757c5b4a",
+            "content_revision": "d4a1dc074c0a9a6f3abff5a58e96e41fb97691f17769d99e982de85ba98f424c",
             "counts": {
               "files": 62,
-              "definitions": 3328,
+              "definitions": 3048,
               "calls": 2145,
               "resolved_calls": 2145,
               "partial_files": 0,
@@ -134,11 +145,11 @@
         "queries": {
           "lexical": {
             "milliseconds": [
-              28.883,
-              30.735,
-              32.412
+              26.362,
+              28.908,
+              25.566
             ],
-            "median_ms": 30.735,
+            "median_ms": 26.362,
             "statuses": [
               "ready",
               "ready",
@@ -147,11 +158,11 @@
           },
           "hybrid": {
             "milliseconds": [
-              30.72,
-              30.774,
-              31.274
+              27.514,
+              26.22,
+              26.096
             ],
-            "median_ms": 30.774,
+            "median_ms": 26.22,
             "statuses": [
               "ready",
               "ready",
@@ -160,9 +171,9 @@
           }
         },
         "query_scope": "fresh readonly reader open, source/config checks, search and close; warm OS cache; excludes HTTP",
-        "peak_worker_rss_bytes": 62832640,
+        "peak_worker_rss_bytes": 67452928,
         "peak_memory_scope": "worker lifetime, includes engine loading, indexing and queries",
-        "engine_version": "1.6.5",
+        "engine_version": "1.9.0",
         "sqlite_version": "3.54.1"
       },
       "synthetic_counts_match": true
@@ -173,7 +184,7 @@
       "target_lines": 100000,
       "actual_source_lines": 100110,
       "expected": {
-        "definitions": 34278,
+        "definitions": 31158,
         "calls": 21294,
         "resolved_calls": 21294
       },
@@ -187,12 +198,12 @@
       "measurement": {
         "phases": {
           "full": {
-            "seconds": 2.4872,
+            "seconds": 2.6742,
             "parsed_files": 623,
-            "content_revision": "4fbf03045a80c8cc5fd87dc3722745fd97be6f3c6b71b05a75df91a0ff15565c",
+            "content_revision": "1836ee184e427e68097a70759d05cb613b18a1a274a280e140ffd03466dd4185",
             "counts": {
               "files": 623,
-              "definitions": 34278,
+              "definitions": 31158,
               "calls": 21294,
               "resolved_calls": 21294,
               "partial_files": 0,
@@ -209,12 +220,12 @@
             }
           },
           "noop": {
-            "seconds": 0.2108,
+            "seconds": 0.245,
             "parsed_files": 0,
-            "content_revision": "4fbf03045a80c8cc5fd87dc3722745fd97be6f3c6b71b05a75df91a0ff15565c",
+            "content_revision": "1836ee184e427e68097a70759d05cb613b18a1a274a280e140ffd03466dd4185",
             "counts": {
               "files": 623,
-              "definitions": 34278,
+              "definitions": 31158,
               "calls": 21294,
               "resolved_calls": 21294,
               "partial_files": 0,
@@ -231,12 +242,12 @@
             }
           },
           "one_file_change": {
-            "seconds": 0.4173,
+            "seconds": 0.5461,
             "parsed_files": 1,
-            "content_revision": "0ab4c5f1eac9c35409857f10c12731a4f453131f154e65d760f6f054fc0bfee1",
+            "content_revision": "6efcf9c0c24e5015fa2d4a04dabc9e3af68f7933f1040bda77523b08bf1564bc",
             "counts": {
               "files": 623,
-              "definitions": 34278,
+              "definitions": 31158,
               "calls": 21294,
               "resolved_calls": 21294,
               "partial_files": 0,
@@ -263,11 +274,11 @@
         "queries": {
           "lexical": {
             "milliseconds": [
-              49.94,
-              49.019,
-              50.127
+              44.978,
+              50.49,
+              44.885
             ],
-            "median_ms": 49.94,
+            "median_ms": 44.978,
             "statuses": [
               "ready",
               "ready",
@@ -276,11 +287,11 @@
           },
           "hybrid": {
             "milliseconds": [
-              54.668,
-              50.76,
-              49.392
+              49.002,
+              47.755,
+              59.818
             ],
-            "median_ms": 50.76,
+            "median_ms": 49.002,
             "statuses": [
               "ready",
               "ready",
@@ -289,9 +300,9 @@
           }
         },
         "query_scope": "fresh readonly reader open, source/config checks, search and close; warm OS cache; excludes HTTP",
-        "peak_worker_rss_bytes": 124092416,
+        "peak_worker_rss_bytes": 143605760,
         "peak_memory_scope": "worker lifetime, includes engine loading, indexing and queries",
-        "engine_version": "1.6.5",
+        "engine_version": "1.9.0",
         "sqlite_version": "3.54.1"
       },
       "synthetic_counts_match": true
@@ -302,7 +313,7 @@
       "target_lines": 1000000,
       "actual_source_lines": 1000091,
       "expected": {
-        "definitions": 343178,
+        "definitions": 312058,
         "calls": 212472,
         "resolved_calls": 212472
       },
@@ -316,12 +327,12 @@
       "measurement": {
         "phases": {
           "full": {
-            "seconds": 26.9938,
+            "seconds": 28.8541,
             "parsed_files": 6226,
-            "content_revision": "b002bf5f48df6563aacea3e74573260a33074d8aea49ea6ab256bf0318e4e759",
+            "content_revision": "4f4743c59fee41e9425a18004b00d251ca2ce48902a344695c82c218bee4960f",
             "counts": {
               "files": 6226,
-              "definitions": 343178,
+              "definitions": 312058,
               "calls": 212472,
               "resolved_calls": 212472,
               "partial_files": 0,
@@ -338,12 +349,12 @@
             }
           },
           "noop": {
-            "seconds": 1.2383,
+            "seconds": 1.6157,
             "parsed_files": 0,
-            "content_revision": "b002bf5f48df6563aacea3e74573260a33074d8aea49ea6ab256bf0318e4e759",
+            "content_revision": "4f4743c59fee41e9425a18004b00d251ca2ce48902a344695c82c218bee4960f",
             "counts": {
               "files": 6226,
-              "definitions": 343178,
+              "definitions": 312058,
               "calls": 212472,
               "resolved_calls": 212472,
               "partial_files": 0,
@@ -360,12 +371,12 @@
             }
           },
           "one_file_change": {
-            "seconds": 3.5753,
+            "seconds": 5.1585,
             "parsed_files": 1,
-            "content_revision": "dc68db5e16f4733faf7c088fa9e731e7903649ab64fc7082260214e99a596d0b",
+            "content_revision": "0e5eeb71efdb4a19b23391ce12bb0b05491201b44c0609aa915a9c2a5f9cfccb",
             "counts": {
               "files": 6226,
-              "definitions": 343178,
+              "definitions": 312058,
               "calls": 212472,
               "resolved_calls": 212472,
               "partial_files": 0,
@@ -392,11 +403,11 @@
         "queries": {
           "lexical": {
             "milliseconds": [
-              206.257,
-              208.85,
-              209.214
+              225.774,
+              235.467,
+              237.468
             ],
-            "median_ms": 208.85,
+            "median_ms": 235.467,
             "statuses": [
               "ready",
               "ready",
@@ -405,11 +416,11 @@
           },
           "hybrid": {
             "milliseconds": [
-              245.804,
-              231.58,
-              233.743
+              255.389,
+              250.352,
+              250.18
             ],
-            "median_ms": 233.743,
+            "median_ms": 250.352,
             "statuses": [
               "ready",
               "ready",
@@ -418,9 +429,9 @@
           }
         },
         "query_scope": "fresh readonly reader open, source/config checks, search and close; warm OS cache; excludes HTTP",
-        "peak_worker_rss_bytes": 766951424,
+        "peak_worker_rss_bytes": 918978560,
         "peak_memory_scope": "worker lifetime, includes engine loading, indexing and queries",
-        "engine_version": "1.6.5",
+        "engine_version": "1.9.0",
         "sqlite_version": "3.54.1"
       },
       "synthetic_counts_match": true
@@ -429,14 +440,103 @@
       "label": "go-stdlib",
       "kind": "real_source",
       "input": {
-        "files": 7058,
+        "files": 7101,
         "excluded_from_copy": 3,
-        "source_lines": 2233479,
-        "bytes": 65584373,
-        "source_snapshot_sha256": "7fe297462b2016cadfcd358d07d51bf3ac0009b0914d4fd74acb7022bd9cdb8a"
+        "source_lines": 2242676,
+        "bytes": 65839980,
+        "source_snapshot_sha256": "46f01c0ae7ee072b5c630e307c82754fed7026f5fbaa1d3cac47dc4480aedb8c"
       },
-      "error": {
-        "timeout_seconds": 600
+      "measurement": {
+        "phases": {
+          "full": {
+            "seconds": 55.3416,
+            "parsed_files": 7078,
+            "content_revision": "fe4b212bc70fce23a642522e0fd53c75cfebbed064961ce6feb7f0bb4e7b1091",
+            "counts": {
+              "files": 7078,
+              "definitions": 97889,
+              "calls": 602555,
+              "resolved_calls": 189664,
+              "partial_files": 65,
+              "languages": {
+                "go": 7077,
+                "python": 1
+              }
+            }
+          },
+          "noop": {
+            "seconds": 3.3364,
+            "parsed_files": 0,
+            "content_revision": "fe4b212bc70fce23a642522e0fd53c75cfebbed064961ce6feb7f0bb4e7b1091",
+            "counts": {
+              "files": 7078,
+              "definitions": 97889,
+              "calls": 602555,
+              "resolved_calls": 189664,
+              "partial_files": 65,
+              "languages": {
+                "go": 7077,
+                "python": 1
+              }
+            }
+          },
+          "one_file_change": {
+            "seconds": 9.5167,
+            "parsed_files": 1,
+            "content_revision": "dee3bb2c25c6691fccb0150dad5f59404e54e7a00d0d30a14cf49c0b3e351e18",
+            "counts": {
+              "files": 7078,
+              "definitions": 97889,
+              "calls": 602555,
+              "resolved_calls": 189664,
+              "partial_files": 65,
+              "languages": {
+                "go": 7077,
+                "python": 1
+              }
+            }
+          }
+        },
+        "source_execution": false,
+        "test_execution": false,
+        "completed": true,
+        "noop_content_revision_stable": true,
+        "noop_parsed_nothing": true,
+        "incremental_parsed_one": true,
+        "query": "Test All",
+        "queries": {
+          "lexical": {
+            "milliseconds": [
+              784.555,
+              775.982,
+              777.713
+            ],
+            "median_ms": 777.713,
+            "statuses": [
+              "partial",
+              "partial",
+              "partial"
+            ]
+          },
+          "hybrid": {
+            "milliseconds": [
+              995.989,
+              978.52,
+              998.845
+            ],
+            "median_ms": 995.989,
+            "statuses": [
+              "partial",
+              "partial",
+              "partial"
+            ]
+          }
+        },
+        "query_scope": "fresh readonly reader open, source/config checks, search and close; warm OS cache; excludes HTTP",
+        "peak_worker_rss_bytes": 1329414144,
+        "peak_memory_scope": "worker lifetime, includes engine loading, indexing and queries",
+        "engine_version": "1.9.0",
+        "sqlite_version": "3.54.1"
       }
     },
     {
@@ -452,14 +552,14 @@
       "measurement": {
         "phases": {
           "full": {
-            "seconds": 4.3264,
+            "seconds": 5.77,
             "parsed_files": 433,
-            "content_revision": "ce06a7b2fc16eb21c92d6f2f2f5dc7514a725e93267656ac8cd5cc77f8e67f95",
+            "content_revision": "d86504756692207b5926ce1e1328d57772ac5f9fffef7a3d4ab4b6b21e6682f5",
             "counts": {
               "files": 433,
-              "definitions": 28788,
-              "calls": 34920,
-              "resolved_calls": 3978,
+              "definitions": 28951,
+              "calls": 34934,
+              "resolved_calls": 13157,
               "partial_files": 29,
               "languages": {
                 "dart": 425,
@@ -468,14 +568,14 @@
             }
           },
           "noop": {
-            "seconds": 0.1947,
+            "seconds": 0.2215,
             "parsed_files": 0,
-            "content_revision": "ce06a7b2fc16eb21c92d6f2f2f5dc7514a725e93267656ac8cd5cc77f8e67f95",
+            "content_revision": "d86504756692207b5926ce1e1328d57772ac5f9fffef7a3d4ab4b6b21e6682f5",
             "counts": {
               "files": 433,
-              "definitions": 28788,
-              "calls": 34920,
-              "resolved_calls": 3978,
+              "definitions": 28951,
+              "calls": 34934,
+              "resolved_calls": 13157,
               "partial_files": 29,
               "languages": {
                 "dart": 425,
@@ -484,14 +584,14 @@
             }
           },
           "one_file_change": {
-            "seconds": 0.4847,
+            "seconds": 1.0004,
             "parsed_files": 1,
-            "content_revision": "aedac4ddb20364409bc5e9a0bdcfa6422acbba500e2f61ab5c64e99072406fe0",
+            "content_revision": "a27a703799cab3ed2a58952954a21d8106a14c6ac5b7143a164d7e17b89d438f",
             "counts": {
               "files": 433,
-              "definitions": 28788,
-              "calls": 34920,
-              "resolved_calls": 3978,
+              "definitions": 28951,
+              "calls": 34934,
+              "resolved_calls": 13157,
               "partial_files": 29,
               "languages": {
                 "dart": 425,
@@ -510,11 +610,11 @@
         "queries": {
           "lexical": {
             "milliseconds": [
-              69.522,
-              70.334,
-              70.079
+              65.109,
+              66.868,
+              66.056
             ],
-            "median_ms": 70.079,
+            "median_ms": 66.056,
             "statuses": [
               "partial",
               "partial",
@@ -523,11 +623,11 @@
           },
           "hybrid": {
             "milliseconds": [
-              76.745,
-              76.416,
-              76.575
+              71.205,
+              70.008,
+              71.176
             ],
-            "median_ms": 76.575,
+            "median_ms": 71.176,
             "statuses": [
               "partial",
               "partial",
@@ -536,30 +636,27 @@
           }
         },
         "query_scope": "fresh readonly reader open, source/config checks, search and close; warm OS cache; excludes HTTP",
-        "peak_worker_rss_bytes": 149929984,
+        "peak_worker_rss_bytes": 201687040,
         "peak_memory_scope": "worker lifetime, includes engine loading, indexing and queries",
-        "engine_version": "1.6.5",
+        "engine_version": "1.9.0",
         "sqlite_version": "3.54.1"
       }
     }
   ],
   "provenance": {
-    "engine_checkpoint": "167bd3cbb02b943b9e40d244e94e8e964209366c",
-    "platform": "macOS-27.2-arm64-arm-64bit-Mach-O",
+    "platform": "macOS-27.2-arm64",
     "processor": "arm64",
     "sources": [
       {
         "label": "go-stdlib",
         "version": "go1.27.4",
         "archive_sha256": "91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4",
-        "license_sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
         "source_execution": false
       },
       {
         "label": "dart-sdk",
         "version": "3.6.2",
         "archive_sha256": "453bbfa3d73f28e090b644268e2c809b899d11a3a6507874715e1a4042166295",
-        "license_sha256": "2cfa3ee8e7512e6d44c854b986510810fadc815f93f890373b3a81c1b6ccd256",
         "source_execution": false
       }
     ]
@@ -608,9 +705,5 @@
       ]
     }
   ],
-  "runner_files": {
-    "benchmarks/scale.py": "3f066875e0b1b24a1833a75998688eb3b755a01c556ec21f638b39c21a3a8fd7",
-    "tests/test_scale_benchmark.py": "d5531da592eafd20ce0264f0f845b70d0c1c6cf3d620588493b1aa8c84979a2a"
-  },
-  "measurement_freeze_manifest_sha256": "a264068e80c7c636e4f388fde07777fe756e920601ec22ae4c811262cf908c09"
+  "measured_on": "2026-12-03"
 }

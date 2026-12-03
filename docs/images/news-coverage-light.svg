@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="524" viewBox="0 0 760 524" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
 <title id="t">Calls linked to the code they reach</title>
-<desc id="d">Java Commons Lang: 99.0%; Java jsoup: 99.1%; Dart Flutter app: 98.7%; Dart Flutter framework: 76.3%; Go chi: 96.2%; Go cobra: 94.3%; Swift Alamofire: 80.9%; Python rich: 94.6%; Python httpx: 73.0%; TypeScript hono: 71.9%; TypeScript zod: 19.1%; JavaScript express: 98.3%; JavaScript axios: 91.4%; PHP monolog: 92.1%; PHP Slim: 80.4%</desc>
+<desc id="d">Java Commons Lang: 99.0%; Java jsoup: 99.1%; Dart Flutter app: 98.7%; Dart Flutter framework: 76.3%; Go chi: 96.2%; Go cobra: 94.3%; Swift Alamofire: 80.9%; Python rich: 94.6%; Python httpx: 73.0%; TypeScript hono: 86.8%; TypeScript zod: 66.4%; JavaScript express: 97.6%; JavaScript axios: 90.2%; PHP monolog: 92.1%; PHP Slim: 80.4%</desc>
 <rect width="760" height="524" rx="8" fill="#ffffff"/>
 <text x="24" y="34" font-size="17" font-weight="600" fill="#191919">Calls linked to the code they reach</text>
 <text x="24" y="56" font-size="12.5" fill="#666666">Measured call by call against each language’s compiler or type checker</text>
@@ -48,18 +48,18 @@
 <text x="644" y="300" font-size="12.5" font-weight="600" fill="#191919">73.0%</text>
 <text x="24" y="326" font-size="12.5" font-weight="600" fill="#191919">TypeScript</text>
 <text x="180" y="326" font-size="12.5" text-anchor="end" fill="#191919">hono</text>
-<path fill="#257de0" d="M190,316 h312.4 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-312.4 z"/>
-<text x="644" y="326" font-size="12.5" font-weight="600" fill="#191919">71.9%</text>
+<path fill="#257de0" d="M190,316 h377.9 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-377.9 z"/>
+<text x="644" y="326" font-size="12.5" font-weight="600" fill="#191919">86.8%</text>
 <text x="180" y="352" font-size="12.5" text-anchor="end" fill="#191919">zod</text>
-<path fill="#257de0" d="M190,342 h80.0 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-80.0 z"/>
-<text x="644" y="352" font-size="12.5" font-weight="600" fill="#191919">19.1%</text>
+<path fill="#257de0" d="M190,342 h288.2 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-288.2 z"/>
+<text x="644" y="352" font-size="12.5" font-weight="600" fill="#191919">66.4%</text>
 <text x="24" y="378" font-size="12.5" font-weight="600" fill="#191919">JavaScript</text>
 <text x="180" y="378" font-size="12.5" text-anchor="end" fill="#191919">express</text>
-<path fill="#257de0" d="M190,368 h428.5 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-428.5 z"/>
-<text x="644" y="378" font-size="12.5" font-weight="600" fill="#191919">98.3%</text>
+<path fill="#257de0" d="M190,368 h425.4 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-425.4 z"/>
+<text x="644" y="378" font-size="12.5" font-weight="600" fill="#191919">97.6%</text>
 <text x="180" y="404" font-size="12.5" text-anchor="end" fill="#191919">axios</text>
-<path fill="#257de0" d="M190,394 h398.2 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-398.2 z"/>
-<text x="644" y="404" font-size="12.5" font-weight="600" fill="#191919">91.4%</text>
+<path fill="#257de0" d="M190,394 h392.9 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-392.9 z"/>
+<text x="644" y="404" font-size="12.5" font-weight="600" fill="#191919">90.2%</text>
 <text x="24" y="430" font-size="12.5" font-weight="600" fill="#191919">PHP</text>
 <text x="180" y="430" font-size="12.5" text-anchor="end" fill="#191919">monolog</text>
 <path fill="#257de0" d="M190,420 h401.2 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-401.2 z"/>
