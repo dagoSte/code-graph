@@ -60,6 +60,19 @@ class PythonBases(TypeScriptBindings):
         self.assertFalse({b for a, b, c in edges if a == 'Compat.__init__'})   # urllib's Request, not the project's
         self.assertEqual({b for a, b, c in edges if a == 'Fake.__init__'}, {'Mock.__init__'})   # re-exported by the package
 
+    def test_objects_built_from_a_module_attribute_keep_their_class(self):
+        edges = self.index({'pkg/__init__.py': 'from ._models import URL, Client\n',
+                            'pkg/_models.py': 'class URL:\n    def join(self, p) -> "URL":\n        return self\n'
+                            'class Client:\n    def get(self, u) -> URL:\n        return u\n'
+                            '    def __enter__(self) -> "Client":\n        return self\n    def __exit__(self, *a):\n        pass\n',
+                            'tests/test_url.py': 'import pkg\nimport os\n'
+                            'def test_join():\n    url = pkg.URL()\n    url.join("/x")\n'
+                            '    with pkg.Client() as client:\n        client.get(url).join("y")\n'
+                            '    path = os.path.join("a", "b")\n'})
+        found = {(b, c) for a, b, c in edges if a == 'test_join'}
+        self.assertTrue({('URL.join', 'high'), ('Client.get', 'high')} <= found)
+        self.assertFalse({b for b, c in found if c == 'high'} - {'URL.join', 'Client.get', 'URL', 'Client', 'Client.__enter__', 'Client.__exit__'})
+
 
 class ReturnTypes(TypeScriptBindings):
     def test_values_returned_by_calls_keep_their_declared_class(self):

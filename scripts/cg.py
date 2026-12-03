@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.7.1"
+INDEX_VERSION = "1.7.2"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -1353,6 +1353,9 @@ class Extractor:
                     if receiver is None and self.f == "js" and obj.type == "identifier" and not self.is_shadowed(txt(obj), func) \
                             and txt(obj) not in self.vtypes.get(func, {}):
                         receiver = "@" + txt(obj)   # z.string(): z may be an imported module; checked at resolve time
+                    if receiver is None and self.f == "python" and re.fullmatch(r"[A-Za-z_][\w.]*", txt(fn)) \
+                            and obj.type in ("identifier", "attribute") and not self.is_shadowed(txt(fn).split(".")[0], func):
+                        return "ret:" + txt(fn)   # httpx.URL(...): a class of an imported module, checked at resolve time
                 return "ret:" + receiver + "#" + txt(attr) if receiver else None
         return None
 

@@ -15,7 +15,7 @@ ROWS = [  # language, project, share of the calls the compiler binds to project 
     ('Go', 'cobra', 94.3),
     ('Swift', 'Alamofire', 80.9),
     ('Python', 'rich', 94.6),
-    ('Python', 'httpx', 73.0),
+    ('Python', 'httpx', 97.3),
     ('TypeScript', 'hono', 86.8),
     ('TypeScript', 'zod', 66.4),
     ('JavaScript', 'express', 97.6),

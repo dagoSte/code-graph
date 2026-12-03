@@ -453,7 +453,7 @@ sono stati confrontati, chiamata per chiamata e su progetti reali, con ciò che 
 | Swift | Alamofire, 41 file, contro `swiftc` | 80,9% | 56,2% | 0 su 687 | parametri `$0` delle closure, scorciatoie `.membro`, risultati generici |
 | Go | go-chi/chi e spf13/cobra con i test, contro `go/types` | 96,2% / 94,3% | 86,8% / 94,3% | 0 su 3.246 | valori funzione, elementi di map e channel, risultati generici |
 | TypeScript | hono e zod con i test, contro `tsc` | 86,8% / 66,4% | 74,5% / 65,8% | 0 su 8.879 | parametri delle callback tipati per inferenza (`app.get('/', (c) => c.text())`), risultati di funzioni generiche |
-| Python | rich e httpx con i test, contro mypy | 94,6% / 73,0% | 83,3% / 66,2% | 0 su 4.618 | contenitori generici, costanti di modulo, valori senza tipo di ritorno dichiarato |
+| Python | rich e httpx con i test, contro mypy | 94,6% / 97,3% | 83,3% / 90,5% | 0 su 5.115 | contenitori generici, costanti di modulo, valori senza tipo di ritorno dichiarato |
 | PHP | monolog e Slim con i test, contro PHPStan | 92,1% / 80,4% | 91,7% / 78,4% | 0 su 4.620 | metodi ristretti da `instanceof` a una sotto-interfaccia, valori tipati solo dal PHPDoc |
 | JavaScript | express e axios con i test, contro `tsc --checkJs` | 97,6% / 90,2% | 97,3% / 82,7% | 0 su 4.124 | valori costruiti da factory e callback, oggetti estesi a runtime |
 | Dart ↔ Swift/Kotlin/Java | canali di piattaforma Flutter, abbinati per nome del canale e del metodo | ogni `invokeMethod` letterale con un gestore | — (medium) | — | un nome di canale o di metodo costruito a runtime |

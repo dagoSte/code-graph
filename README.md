@@ -453,7 +453,7 @@ were compared with what the compiler itself binds, call by call, on real project
 | Swift | Alamofire, 41 files, against `swiftc` | 80.9% | 56.2% | 0 of 687 | `$0` closure parameters, `.member` shorthands, generic results |
 | Go | go-chi/chi and spf13/cobra with tests, against `go/types` | 96.2% / 94.3% | 86.8% / 94.3% | 0 of 3,246 | function values, map and channel elements, generic results |
 | TypeScript | hono and zod with tests, against `tsc` | 86.8% / 66.4% | 74.5% / 65.8% | 0 of 8,879 | callback parameters typed by inference (`app.get('/', (c) => c.text())`), results of generic functions |
-| Python | rich and httpx with tests, against mypy | 94.6% / 73.0% | 83.3% / 66.2% | 0 of 4,618 | generic containers, module constants, values without a declared return type |
+| Python | rich and httpx with tests, against mypy | 94.6% / 97.3% | 83.3% / 90.5% | 0 of 5,115 | generic containers, module constants, values without a declared return type |
 | PHP | monolog and Slim with tests, against PHPStan | 92.1% / 80.4% | 91.7% / 78.4% | 0 of 4,620 | methods narrowed by `instanceof` to a sub-interface, values typed only by PHPDoc |
 | JavaScript | express and axios with tests, against `tsc --checkJs` | 97.6% / 90.2% | 97.3% / 82.7% | 0 of 4,124 | values built by factories and callbacks, objects extended at run time |
 | Dart ↔ Swift/Kotlin/Java | Flutter platform channels, matched by channel and method name | every literal `invokeMethod` with a handler | — (medium) | — | a channel or method name built at run time |
