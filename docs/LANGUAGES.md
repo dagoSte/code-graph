@@ -14,7 +14,7 @@ No adapter claims complete language or cross-dialect semantics.
 | Python | `language_python.py` | Call extraction and bounded interpretation of file-module loaders |
 | PHP | `language_php.py` | Call extraction and namespace-aware function/class lookup |
 | JavaScript / TypeScript / TSX | `language_javascript.py` | Call extraction, module bindings, exports and module resolution |
-| Go | `language_go.py` | Package declarations, receiver facts and isolated local-module resolution |
+| Go | `language_go.py` | Package and local-module resolution; receivers typed from declarations, call results, fields and `range` with block scopes; interfaces as medium |
 | Dart | `language_dart.py` | Libraries with parts and exports, relative/local package imports with URI identity guards, calls on objects whose class the source states, overrides in project subtypes |
 | Kotlin | `language_kotlin.py` | Declarations (classes, objects, functions) for search, maps and [platform channels](CHANNELS.md); no call resolution |
 | Java | `language_java.py` | Package, import and module type binding; calls on typed receivers through the project hierarchy, overloads, generics, overrides as medium |
@@ -63,7 +63,7 @@ reading a specification is not a substitute for checking an implementation.
 | PHP, present | [Namespace resolution](https://www.php.net/manual/en/language.namespaces.rules.php) | Function/class import spaces, qualification and namespace blocks |
 | JavaScript, present | [ECMAScript environment records](https://tc39.es/ecma262/#sec-environment-records) | Lexical bindings, scope and module exports |
 | TypeScript, present | [Module resolution](https://www.typescriptlang.org/docs/handbook/modules/reference.html) and [type compatibility](https://www.typescriptlang.org/docs/handbook/type-compatibility) | ESM/CommonJS resolution and structural compatibility; syntax support is not full type checking |
-| Go, subset implemented | [Go specification](https://go.dev/ref/spec) and [coverage](GO.md) | Packages and concrete receivers; interface dispatch and promoted embedded methods abstain |
+| Go, measured against go/types | [Go specification](https://go.dev/ref/spec) and [coverage](GO.md) | 96.2% and 94.3% of the calls go/types binds in chi and cobra, no wrong high edge; interface calls are medium |
 | Dart, subset implemented | [Specification status](https://dart.dev/resources/language/spec) and [coverage](DART.md) | Libraries, imports, typed receivers, mixins and extensions; generic element types beyond `List`/`Iterable`/`Set` and dot shorthands abstain; the Dart 3 specification is still in progress |
 | Java, measured against javac | [Java SE 17 method invocation](https://docs.oracle.com/javase/specs/jls/se17/html/jls-15.html#jls-15.12) | [Coverage](JAVA.md): 99% of the calls javac binds in two projects, no wrong high edge; untyped lambda parameters and target-typed generics stay unlinked |
 | Swift, measured against swiftc | [The Swift Programming Language](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/) and [official extension reference source](https://github.com/swiftlang/swift-book/blob/main/TSPL.docc/LanguageGuide/Extensions.md) | [Coverage](SWIFT.md): 80.9% of the calls swiftc binds in Alamofire, no wrong high edge; `$0` closures, `.member` shorthands and generic results stay unlinked |

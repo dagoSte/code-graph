@@ -432,7 +432,7 @@ Each language has a written contract: what is resolved, and where the analysis d
 | Python | Imports and re-exports, typed receivers, callbacks and decorators, modules loaded with `importlib`/`runpy`, FastAPI/Flask routes | [LANGUAGES](docs/LANGUAGES.md) |
 | JavaScript / TypeScript | ES and CommonJS modules, barrels, `tsconfig` paths, workspace packages, JSX components | [LANGUAGES](docs/LANGUAGES.md) |
 | PHP | Namespaces, function and class imports, callbacks, WordPress hooks | [LANGUAGES](docs/LANGUAGES.md) |
-| Go | Package/import calls and explicit concrete receivers; interfaces and build variants abstain | [GO](docs/GO.md) |
+| Go | Package/import calls; receivers typed from declarations, call results, fields and `range`, with block scopes; promoted methods; interfaces as medium; build variants abstain | [GO](docs/GO.md) |
 | Dart | Libraries, parts, exports, local `package:` imports; calls on typed objects, constructors, Flutter `widget`, Riverpod providers | [DART](docs/DART.md) |
 | Java | Packages, imports and modules (tests reach main code); calls on typed objects, inheritance, overloads with Java's three phases, generics, overrides as medium | [JAVA](docs/JAVA.md) |
 | Swift | Types and extensions across a module; calls on typed objects, overloads by argument labels, protocols and overrides as medium; newer syntax (`@unchecked`, `any`, `#if` in types) read | [SWIFT](docs/SWIFT.md) |
@@ -451,7 +451,8 @@ were compared with what the compiler itself binds, call by call, on real project
 | Dart | a Flutter app with Riverpod and Drift, 201 files, against the Dart analyzer | 98.7% | 83.0% | 0 of 2,391 | generic inference (`List<T>.where((r) => r.x())`), `dynamic` |
 | Dart | the Flutter framework, 2,900 files | 76.3% | 72.5% | 0 of 154,528 | generic inference, dot shorthands (`.circular(8)`: the type comes from the context), 17 files the parser cannot read |
 | Swift | Alamofire, 41 files, against `swiftc` | 80.9% | 56.2% | 0 of 687 | `$0` closure parameters, `.member` shorthands, generic results |
-| Python, JS/TS, PHP, Go | not yet compared with a compiler | — | — | — | see each contract; `cg stats` counts the unlinked calls |
+| Go | go-chi/chi and spf13/cobra with tests, against `go/types` | 96.2% / 94.3% | 86.8% / 94.3% | 0 of 3,246 | function values, map and channel elements, generic results |
+| Python, JS/TS, PHP | not yet compared with a compiler | — | — | — | see each contract; `cg stats` counts the unlinked calls |
 | Dart ↔ Swift/Kotlin/Java | Flutter platform channels, matched by channel and method name | every literal `invokeMethod` with a handler | — (medium) | — | a channel or method name built at run time |
 | Dart navigation | Flutter named routes (`pushNamed`, `routes:`, `GoRoute`) | every literal route or route constant with a registered screen | — (medium) | — | a route name built at run time |
 
@@ -464,7 +465,7 @@ How to read an edge:
 <a id="limits"></a>
 ## Limits
 
-- **Coverage differs by language.** Java, Dart and Swift are measured against their compilers (table above); the other languages have written contracts but no such measurement yet. Every index states how many calls stayed unlinked.
+- **Coverage differs by language.** Java, Dart, Swift and Go are measured against their compilers (table above); the other languages have written contracts but no such measurement yet. Every index states how many calls stayed unlinked.
 - **A guide, not a proof.** Confidence `high`, `medium` and `low` describe how a call was resolved, not that it runs. Dynamic dispatch, reflection, dependency injection and string-registered routes can leave edges missing or wrong.
 - **Lexical, not semantic.** Search matches the words you use, their roots and a small list of common programming synonyms; it does not translate a question or use embeddings. Ask the agent to reformulate a request into code terms — the [agent search guide](docs/AGENT_SEARCH.md) does this.
 - **HTTP links are matched, not resolved.** A request and a route are linked by method and path: `medium` for an exact path, `low` when only the end of the path matches (unknown base URL or mount prefix). Requests sent through your own wrapper (`api(path)`), URLs built far from the call, hand-written dispatch and routes in separate repositories are not linked.
@@ -482,7 +483,7 @@ scripts/cg selftest
 <a id="news"></a>
 ## What's new
 
-**Next version (on main) — Java, Dart and Swift calls on objects measured against the compilers, Flutter across languages**
+**Next version (on main) — Java, Dart, Swift and Go calls on objects measured against the compilers, Flutter across languages**
 
 - **Java resolves calls on objects.** Typed receivers, inheritance, overloads with Java's three phases, generics; tests reach main code. Against `javac`: Apache Commons Lang 2.4% → 99.0% of the calls, jsoup 3.0% → 99.1%, no wrong high-confidence edge ([JAVA](docs/JAVA.md)).
 - **Dart resolves calls on objects.** Typed fields, parameters and locals, constructors, return types, chains, Flutter `widget`, Riverpod `ref.read`/`watch`, mixins, parts and exports. Against the Dart analyzer: a Flutter app 8.6% → 98.7%, the Flutter framework 2.2% → 76.3%, no wrong high-confidence edge ([DART](docs/DART.md)).
@@ -490,6 +491,7 @@ scripts/cg selftest
 - **Limits are stated.** `cg index` and `cg stats` count, per language, the calls with a project name that stay unlinked; `impact` and `callers` list them. Calls on outside types (`List`, `BuildContext`, Riverpod `ref`) and in generated files (`*.g.dart`) are counted apart, so what is left are real gaps: 94% of the app's calls with a project name are linked.
 - **`high` means one possible target.** A method overridden in the project gives medium edges to the declared method and every override, in Java and Dart.
 - **Swift resolves calls on objects.** Types, extensions and protocols across a module, typed receivers, overloads chosen by argument labels; newer syntax the grammar lacks is read. Against `swiftc`: Alamofire 0% → 80.9% of the calls, no wrong high-confidence edge ([SWIFT](docs/SWIFT.md)). In the measured Flutter app, 80% of the iOS calls with a project name are linked.
+- **Go follows receivers further.** Call results (`r := NewRouter()`), struct fields, `range` over slices, promoted methods and interfaces (medium, with every implementation), with block-precise scopes. Against `go/types`: chi 60.0% → 96.2%, cobra 85.4% → 94.3% of the calls, no wrong high-confidence edge ([GO](docs/GO.md)).
 - **Flutter platform channels.** `invokeMethod('m')` on a `MethodChannel` links to the Swift, Kotlin or Java code that answers `m`; Kotlin files are indexed for declarations ([CHANNELS](docs/CHANNELS.md)).
 - **Flutter named routes.** `pushNamed(Screen.routeName)`, `Navigator.pushNamed(context, '/x')` or a helper fed a route constant link to the screen registered in `routes:` or a `GoRoute`, so `impact` on a screen shows who opens it.
 - **Folders named `storage`, `cache`, `build`** inside `lib/` or `src/` are indexed (they were skipped at any depth).

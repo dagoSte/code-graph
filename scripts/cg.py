@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.6.4"
+INDEX_VERSION = "1.6.5"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -2620,8 +2620,10 @@ def resolve(db):
                 external_calls.append((cid,))
             continue
         if langs[fid] == 'go':
-            targets = go.targets(fid, caller, name, rname, recv.endswith('_generic')) if recv.startswith(('go_function','go_selector')) else []
-            out.extend((caller, target, cid, 'high') for target in targets)
+            kind, _, offset = recv.partition('@')
+            found = (go.call_targets(fid, caller, name, rname, kind.endswith('_generic'), int(offset or 0))
+                     if kind.startswith(('go_function','go_selector')) else [])
+            out.extend((caller, target, cid, conf) for target, conf in found)
             continue
         if recv in ('loaded_medium', 'loaded_low') and '#' in rname and rname.rpartition('#')[2].isidentifier():
             path, _, owner = rname.rpartition('#')

@@ -61,10 +61,37 @@ def type_name(node):
         return txt(node.child_by_field_name('package'))+'.'+txt(node.child_by_field_name('name'))
     if node.type == 'generic_type':
         return type_name(node.child_by_field_name('type'))+'[]'
+    if node.type in ('slice_type', 'array_type'):
+        return '[]' + type_name(node.child_by_field_name('element'))
     if node.type in ('pointer_type', 'parenthesized_type'):
         child = next((child for child in node.named_children if child.type != 'comment'), None)
         return ('*' if node.type == 'pointer_type' else '')+type_name(child)
     return ''
+
+
+def results(node):
+    """Declared result types of a function: `(T, error)` -> ['T', 'error'], `*Mux` -> ['*Mux']."""
+    result = node.child_by_field_name('result')
+    if result is None:
+        return []
+    if result.type != 'parameter_list':
+        return [type_name(result)]
+    out = []
+    for parameter in result.named_children:
+        if parameter.type == 'parameter_declaration':
+            out.extend([type_name(parameter.child_by_field_name('type'))] * max(1, len(parameter.children_by_field_name('name'))))
+    return out
+
+
+def call_hint(node):
+    """A value produced by a call whose head is a name or a selector chain: `NewRouter()`, `chi.NewRouter()`, `r.With()`."""
+    while node is not None and node.type == 'parenthesized_expression':
+        node = next((c for c in node.named_children if c.type != 'comment'), None)
+    if node is None or node.type != 'call_expression':
+        return ''
+    head = node.child_by_field_name('function')
+    text = txt(head) if head is not None else ''
+    return 'call:' + text if re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*){0,3}', text) else ''
 
 
 def literal_type(node):
@@ -129,7 +156,11 @@ def bindings(function):
             reads = {txt(child) for child in nodes(right) if child.type == 'identifier'}
             for index, name in enumerate(names):
                 if name.type == 'identifier' and txt(name) != '_':
-                    hint = literal_type(values[index]) if right is not None and len(names) == len(values) else ''
+                    hint = ''
+                    if right is not None and len(names) == len(values):
+                        hint = literal_type(values[index]) or call_hint(values[index])
+                    elif right is not None and len(values) == 1 and call_hint(values[0]):
+                        hint = call_hint(values[0]) + '#' + str(index)   # r, err := New()
                     found[txt(name)].append(hint if txt(name) not in seen and txt(name) not in reads else '')
         elif node.type == 'type_switch_statement':
             alias = node.child_by_field_name('alias')
@@ -140,8 +171,77 @@ def bindings(function):
                 group = node.child_by_field_name(field)
                 for parameter in group.named_children if group is not None and group.type == 'parameter_list' else ():
                     declare(parameter, False)
-    return dict(blocked=sorted(found), types={name: values[0] for name, values in found.items()
-                                            if len(values) == 1 and re.fullmatch(r'\*?[\w]+(?:\.[\w]+)?', values[0])})
+    return dict(blocked=sorted(found), scoped=scoped(function), types={name: values[0] for name, values in found.items()
+                                            if len(values) == 1 and re.fullmatch(r'\*?[\w]+(?:\.[\w]+)?|call:[\w.]+(?:#\d+)?', values[0])})
+
+
+def enclosing_range(node):
+    """(first byte, last byte) where a local declared at node is visible: its block, for statement or function literal."""
+    current = node.parent
+    while current is not None and current.type not in ('block', 'for_statement', 'func_literal', 'if_statement', 'switch_statement',
+                                                         'type_switch_statement', 'expression_case', 'type_case', 'communication_case',
+                                                         'default_case', 'expression_switch_statement', 'select_statement'):
+        current = current.parent
+    current = current or node
+    # A local is in scope after its declaration: `r := Repo{p: r.Save}` still reads the outer r.
+    return node.end_byte, current.end_byte
+
+
+def scoped(function):
+    """[name, hint, first byte, last byte] for every local of a body: a declared or built type, `call:F#i`,
+    `var:other` (p := c), `range:expr` (the element of a slice), or '' when unknown."""
+    out = []
+    first_line, last_line = function.start_byte, function.end_byte
+    for field in ('receiver', 'parameters', 'result'):
+        group = function.child_by_field_name(field)
+        for parameter in group.named_children if group is not None and group.type == 'parameter_list' else ():
+            for name in parameter.children_by_field_name('name'):
+                out.append([txt(name), type_name(parameter.child_by_field_name('type')), first_line, last_line])
+    body = function.child_by_field_name('body')
+    for node in nodes(body):
+        if node.type == 'short_var_declaration' or (node.type == 'range_clause' and ':=' in txt(node)):
+            left = node.child_by_field_name('left')
+            names = [c for c in left.named_children if c.type != 'comment'] if left is not None else []
+            right = node.child_by_field_name('right')
+            values = [c for c in right.named_children if c.type != 'comment'] if right is not None and right.type == 'expression_list' else ([right] if right is not None else [])
+            first, last = enclosing_range(node)
+            for index, name in enumerate(names):
+                if name.type != 'identifier' or txt(name) == '_':
+                    continue
+                hint = ''
+                if node.type == 'range_clause':
+                    if index == 1 and right is not None and re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*', txt(right)):
+                        hint = 'range:' + txt(right)
+                elif len(names) == len(values):
+                    value = values[index]
+                    hint = literal_type(value) or call_hint(value)
+                    if not hint and value.type in ('identifier', 'selector_expression') and re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*', txt(value)):
+                        hint = 'var:' + txt(value)
+                elif len(values) == 1 and call_hint(values[0]):
+                    hint = call_hint(values[0]) + '#' + str(index)
+                out.append([txt(name), hint, first, last])
+        elif node.type == 'var_spec':
+            declared = node.child_by_field_name('type')
+            value = node.child_by_field_name('value')
+            values = [c for c in value.named_children if c.type != 'comment'] if value is not None else []
+            names = node.children_by_field_name('name')
+            first, last = enclosing_range(node)
+            for index, name in enumerate(names):
+                hint = type_name(declared) if declared is not None else ''
+                if declared is None and len(values) == len(names):
+                    hint = literal_type(values[index]) or call_hint(values[index])
+                out.append([txt(name), hint, first, last])
+        elif node.type == 'func_literal':
+            group = node.child_by_field_name('parameters')
+            for parameter in group.named_children if group is not None else ():
+                if parameter.type in ('parameter_declaration', 'variadic_parameter_declaration'):
+                    for name in parameter.children_by_field_name('name'):
+                        out.append([txt(name), type_name(parameter.child_by_field_name('type')), node.start_byte, node.end_byte])
+        elif node.type in ('type_switch_statement',):
+            alias = node.child_by_field_name('alias')
+            for name in alias.named_children if alias is not None else ():
+                out.append([txt(name), '', node.start_byte, node.end_byte])
+    return out
 
 
 def call_head(node):
@@ -167,7 +267,7 @@ def handle_call(ex, node, function_id, class_id=None):
     children = [child for child in arguments.named_children if child.type != 'comment'] if arguments is not None else []
     if len(name) > 160 or len(receiver) > 160:
         kind, dynamic = 'go_dynamic', 1
-    ex.calls.append(dict(caller=function_id, name=name[:160], recv=kind + ('_generic' if generic else ''),
+    ex.calls.append(dict(caller=function_id, name=name[:160], recv=kind + ('_generic' if generic else '') + '@' + str(node.start_byte),
                          recv_name=receiver[:160], line=node.start_point[0]+1, column_bytes=node.start_point[1],
                          nargs=len(children) if arguments is not None else 1,
                          splat=int(any(child.type == 'variadic_argument' for child in children)), dynamic=dynamic,
@@ -246,8 +346,21 @@ def extract(ex, root):
                 kind = 'interface' if value is not None and value.type == 'interface_type' else 'class'
                 sid = ex.add_sym(name, kind, module, node, exported=int(exported(name)))
                 types.setdefault(name, []).append(sid)
+                fields, embedded = {}, []
+                if value is not None and value.type == 'struct_type':
+                    for field in (n for n in nodes(value) if n.type == 'field_declaration' and n.parent is not None and n.parent.parent == value):
+                        written = type_name(field.child_by_field_name('type'))
+                        names = field.children_by_field_name('name')
+                        if not names:
+                            if written: embedded.append(written)
+                        for field_name in names:
+                            fields[txt(field_name)] = written
+                elif value is not None and value.type == 'interface_type':
+                    embedded = [type_name(n) for n in value.named_children if n.type in ('type_elem', 'constraint_elem') and type_name(next(iter(n.named_children), None))]
                 observe(sid, 'symbol', node, dict(role='type', name=name, alias=node.type == 'type_alias',
-                                                generic=node.child_by_field_name('type_parameters') is not None))
+                                                generic=node.child_by_field_name('type_parameters') is not None,
+                                                fields=fields, embedded=embedded,
+                                                underlying=type_name(value) if value is not None and value.type not in ('struct_type', 'interface_type') else ''))
                 if kind == 'interface':
                     for method in value.named_children:
                         if method.type != 'method_elem':
@@ -257,7 +370,8 @@ def extract(ex, root):
                         member = ex.add_sym(method_name, 'method', sid, method, pmin=minimum, pmax=maximum,
                                             exported=int(exported(method_name)))
                         observe(member, 'symbol', method, dict(role='method', name=method_name, receiver=name,
-                                                               generic=False, body=False))
+                                                               generic=False, body=False, results=results(method),
+                                                               arity=[minimum, maximum]))
         elif declaration.type in ('function_declaration', 'method_declaration'):
             declarations.append(declaration)
     for node in declarations:
@@ -275,7 +389,8 @@ def extract(ex, root):
             ex.syms[sid]['qname'] = base + '.' + name
         observe(sid, 'symbol', node, dict(role=kind, name=name, receiver=base,
                                          generic=node.child_by_field_name('type_parameters') is not None or '[' in receiver_type,
-                                         body=node.child_by_field_name('body') is not None))
+                                         body=node.child_by_field_name('body') is not None, results=results(node),
+                                         arity=[minimum, maximum]))
         observe(sid, 'locals', node, bindings(node))
         collect(ex, node.child_by_field_name('body'), sid)
     return ex
@@ -393,3 +508,184 @@ class GoPackages:
                       and (not generic or self.facts[sid]['generic'])
                       and (package == self.package(fid) or self.symbols[sid][3])]
         return candidates if len(candidates) == 1 else []
+
+    # ------------------------------------------------------------ typed receivers
+    def type_ref(self, fid, text):
+        """The project type symbol a written type names in file fid: 'Mux', '*Mux', 'chi.Router'."""
+        raw = text.lstrip('*').split('[', 1)[0]
+        if not raw:
+            return None
+        alias, dot, name = raw.partition('.')
+        package = self.imported(fid, alias, None) if dot else self.package(fid)
+        if package is None:
+            return None
+        found = [sid for sid in self.definitions[package, 'type', '', name if dot else alias] if self.visible(sid, fid)]
+        if len(found) != 1:
+            return None
+        fact = self.facts[found[0]]
+        if fact.get('alias') or fact.get('underlying'):
+            underlying = fact.get('underlying', '')
+            return self.type_ref(self.symbols[found[0]][0], underlying) if underlying and fact.get('alias') else found[0]
+        return found[0]
+
+    def type_package(self, sid):
+        return self.package(self.symbols[sid][0])
+
+    def field_type(self, type_sid, name, seen=None):
+        seen = seen or set()
+        if type_sid in seen:
+            return None
+        seen.add(type_sid)
+        fact = self.facts[type_sid]
+        fid = self.symbols[type_sid][0]
+        if name in fact.get('fields', {}):
+            return self.type_ref(fid, fact['fields'][name])
+        for embedded in fact.get('embedded', []):
+            inner = self.type_ref(fid, embedded)
+            if inner is not None:
+                found = self.field_type(inner, name, seen)
+                if found is not None:
+                    return found
+        return None
+
+    def methods(self, type_sid, name, seen=None):
+        """Methods named name of a project type, promoted through embedded fields."""
+        seen = seen or set()
+        if type_sid in seen:
+            return []
+        seen.add(type_sid)
+        fact = self.facts[type_sid]
+        own = [sid for sid in self.definitions[self.type_package(type_sid), 'method', fact['name'], name]]
+        if own:
+            return own
+        fid = self.symbols[type_sid][0]
+        found = []
+        for embedded in fact.get('embedded', []):
+            inner = self.type_ref(fid, embedded)
+            if inner is not None:
+                found.extend(self.methods(inner, name, seen))
+        return found
+
+    def implementations(self, interface_sid, name):
+        """Methods named name of project types that have every method of the interface (Go needs no declaration)."""
+        package = self.type_package(interface_sid)
+        required = {self.symbols[sid][1] for key, sids in self.definitions.items() if key[0] == package and key[1] == 'method'
+                    and key[2] == self.facts[interface_sid]['name'] for sid in sids}
+        if 'implementers' not in self.__dict__:
+            self.implementers = defaultdict(set)
+            for key, sids in self.definitions.items():
+                if key[1] == 'method' and any(self.facts[sid].get('body') for sid in sids):
+                    self.implementers[key[0], key[2]].add(key[3])
+        out = []
+        for (package_key, type_name), names in self.implementers.items():
+            if required and required <= names:
+                out.extend(sid for sid in self.definitions[package_key, 'method', type_name, name] if self.facts[sid].get('body'))
+        return out
+
+    def scoped_hint(self, owner, name, line):
+        """The declaration of name visible at line: the innermost block that declares it before the line."""
+        hits = [e for e in self.locals.get(owner, {}).get('scoped', []) if e[0] == name and e[2] <= line <= e[3]]
+        if not hits:
+            return None
+        return min(hits, key=lambda e: (e[3] - e[2], -e[2]))[1]
+
+    def element_text(self, fid, owner, expression, line, depth):
+        """The element type text of the slice an expression names: `cmds` declared `[]*Command`, or `c.commands`."""
+        parts = expression.split('.')
+        if len(parts) == 1:
+            text = self.scoped_hint(owner, parts[0], line) or ''
+            return (fid, text[2:]) if text.startswith('[]') else (None, '')
+        holder = self.value_type(fid, owner, '.'.join(parts[:-1]), depth + 1, line)
+        if holder is None:
+            return None, ''
+        text = self.facts[holder].get('fields', {}).get(parts[-1], '')
+        return (self.symbols[holder][0], text[2:]) if text.startswith('[]') else (None, '')
+
+    def name_type(self, fid, owner, name, depth, line=0):
+        hint = self.scoped_hint(owner, name, line) if line else None
+        if hint is None:
+            hint = self.locals.get(owner, {}).get('types', {}).get(name)
+        if not hint:
+            return None
+        base = hint.lstrip('*').split('.')[0].split('[')[0]
+        if ':' not in hint and base in self.locals.get(owner, {}).get('blocked', []):
+            return None   # a local type or a type parameter with that name hides the package type
+        if hint.startswith('call:'):
+            head, _, index = hint[5:].partition('#')
+            return self.call_result(fid, owner, head, int(index or 0), depth + 1, line)
+        if hint.startswith('var:'):
+            return self.value_type(fid, owner, hint[4:], depth + 1, line)
+        if hint.startswith('range:'):
+            context, element = self.element_text(fid, owner, hint[6:], line, depth)
+            return self.type_ref(context, element) if element else None
+        return self.type_ref(fid, hint)
+
+    def value_type(self, fid, owner, text, depth=0, line=0):
+        """The project type of a receiver expression: a local, a call, a field chain; None when not followed."""
+        if depth > 12:
+            return None
+        text = ' '.join(text.split())
+        call = re.fullmatch(r'([A-Za-z_]\w*(?:\.[A-Za-z_]\w*){0,3})\((.*)\)', text)
+        if call and call.group(2).count('(') == call.group(2).count(')'):
+            return self.call_result(fid, owner, call.group(1), 0, depth + 1, line)
+        if not re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*', text):
+            return None
+        parts = text.split('.')
+        current = self.name_type(fid, owner, parts[0], depth, line)
+        for part in parts[1:]:
+            if current is None:
+                return None
+            current = self.field_type(current, part)
+        return current
+
+    def resolve_call(self, fid, owner, head, depth=0, line=0):
+        """(targets, confidence) of a call by its head text: F, pkg.F, value.M, value.field.M."""
+        if '.' not in head:
+            return self.targets(fid, owner, head, ''), 'high'
+        receiver, _, name = head.rpartition('.')
+        direct = self.targets(fid, owner, name, receiver)
+        if direct:
+            return direct, 'high'
+        first = receiver.split('.')[0]
+        if first not in self.locals.get(owner, {}).get('types', {}) and self.scoped_hint(owner, first, line) is None:
+            return [], None
+        kind = self.value_type(fid, owner, receiver, depth, line)
+        if kind is None:
+            return [], None
+        if self.symbols[kind][2] == 'interface':
+            declared = self.definitions[self.type_package(kind), 'method', self.facts[kind]['name'], name]
+            return declared + [sid for sid in self.implementations(kind, name) if sid not in declared], 'medium'
+        found = [sid for sid in self.methods(kind, name) if self.visible(sid, fid)]
+        return found, 'high' if len(found) == 1 else 'medium'
+
+    def call_result(self, fid, owner, head, index, depth, line=0):
+        found, confidence = self.resolve_call(fid, owner, head, depth, line)
+        if len(found) != 1 and not (found and confidence == 'medium' and self.symbols[found[0]][2] == 'method'):
+            return None
+        sid = found[0]
+        produced = self.facts[sid].get('results', [])
+        if index >= len(produced) or not produced[index]:
+            return None
+        return self.type_ref(self.symbols[sid][0], produced[index])
+
+    def call_targets(self, fid, owner, name, receiver='', generic=False, line=0):
+        """[(symbol, confidence)]: the declared bindings first, then receivers typed from calls, fields and interfaces."""
+        found = self.targets(fid, owner, name, receiver, generic)
+        if found or not receiver or fid not in self.files or self.files[fid]['excluded']:
+            return [(sid, 'high') for sid in found]
+        first = receiver.split('.')[0].split('(')[0]
+        if (first in self.locals.get(owner, {}).get('blocked', []) and first not in self.locals.get(owner, {}).get('types', {})
+                and self.scoped_hint(owner, first, line) is None):
+            return []
+        targets, confidence = self.resolve_call(fid, owner, receiver + '.' + name, 0, line) if '(' not in receiver else ([], None)
+        if '(' in receiver:
+            kind = self.value_type(fid, owner, receiver, 0, line)
+            if kind is None:
+                return []
+            if self.symbols[kind][2] == 'interface':
+                declared = self.definitions[self.type_package(kind), 'method', self.facts[kind]['name'], name]
+                targets, confidence = declared + [sid for sid in self.implementations(kind, name) if sid not in declared], 'medium'
+            else:
+                targets = [sid for sid in self.methods(kind, name) if self.visible(sid, fid)]
+                confidence = 'high' if len(targets) == 1 else 'medium'
+        return [(sid, confidence) for sid in targets]

@@ -432,7 +432,7 @@ Ogni linguaggio ha un contratto scritto: cosa viene risolto e dove l’analisi s
 | Python | Import e riesportazioni, ricevitori tipizzati, callback e decoratori, moduli caricati con `importlib`/`runpy`, route FastAPI/Flask | [LANGUAGES](docs/LANGUAGES.md) |
 | JavaScript / TypeScript | Moduli ES e CommonJS, barrel, path di `tsconfig`, pacchetti workspace, componenti JSX | [LANGUAGES](docs/LANGUAGES.md) |
 | PHP | Namespace, import di funzioni e classi, callback, hook WordPress | [LANGUAGES](docs/LANGUAGES.md) |
-| Go | Chiamate fra package e import, ricevitori concreti espliciti; interfacce e varianti di build si astengono | [GO](docs/GO.md) |
+| Go | Chiamate fra package e import; ricevitori tipati da dichiarazioni, risultati di chiamate, campi e `range`, con visibilità per blocco; metodi promossi; interfacce come medium; le varianti di build si astengono | [GO](docs/GO.md) |
 | Dart | Librerie, part, export, import `package:` locali; chiamate su oggetti tipati, costruttori, `widget` di Flutter, provider Riverpod | [DART](docs/DART.md) |
 | Java | Package, import e moduli (i test raggiungono il codice principale); chiamate su oggetti tipati, ereditarietà, overload con le tre fasi di Java, generici, override come medium | [JAVA](docs/JAVA.md) |
 | Swift | Tipi ed estensioni dell'intero modulo; chiamate su oggetti tipati, overload scelti dalle etichette, protocolli e override come medium; sintassi recente (`@unchecked`, `any`, `#if` nei tipi) letta | [SWIFT](docs/SWIFT.md) |
@@ -451,7 +451,8 @@ sono stati confrontati, chiamata per chiamata e su progetti reali, con ciò che 
 | Dart | un'app Flutter con Riverpod e Drift, 201 file, contro l'analizzatore Dart | 98,7% | 83,0% | 0 su 2.391 | inferenza dei generici (`List<T>.where((r) => r.x())`), `dynamic` |
 | Dart | il framework Flutter, 2.900 file | 76,3% | 72,5% | 0 su 154.528 | inferenza dei generici, scorciatoie col punto (`.circular(8)`: il tipo viene dal contesto), 17 file che il parser non legge |
 | Swift | Alamofire, 41 file, contro `swiftc` | 80,9% | 56,2% | 0 su 687 | parametri `$0` delle closure, scorciatoie `.membro`, risultati generici |
-| Python, JS/TS, PHP, Go | non ancora confrontati con un compilatore | — | — | — | vedi i contratti; `cg stats` conta le chiamate scollegate |
+| Go | go-chi/chi e spf13/cobra con i test, contro `go/types` | 96,2% / 94,3% | 86,8% / 94,3% | 0 su 3.246 | valori funzione, elementi di map e channel, risultati generici |
+| Python, JS/TS, PHP | non ancora confrontati con un compilatore | — | — | — | vedi i contratti; `cg stats` conta le chiamate scollegate |
 | Dart ↔ Swift/Kotlin/Java | canali di piattaforma Flutter, abbinati per nome del canale e del metodo | ogni `invokeMethod` letterale con un gestore | — (medium) | — | un nome di canale o di metodo costruito a runtime |
 | Navigazione Dart | route con nome di Flutter (`pushNamed`, `routes:`, `GoRoute`) | ogni route letterale o costante con una schermata registrata | — (medium) | — | un nome di route costruito a runtime |
 
@@ -464,7 +465,7 @@ Come leggere un arco:
 <a id="limits"></a>
 ## Limiti
 
-- **La copertura dipende dal linguaggio.** Java, Dart e Swift sono misurati contro i loro compilatori (tabella sopra); gli altri linguaggi hanno contratti scritti ma non ancora questa misura. Ogni indicizzazione dice quante chiamate sono rimaste scollegate.
+- **La copertura dipende dal linguaggio.** Java, Dart, Swift e Go sono misurati contro i loro compilatori (tabella sopra); gli altri linguaggi hanno contratti scritti ma non ancora questa misura. Ogni indicizzazione dice quante chiamate sono rimaste scollegate.
 - **Una guida, non una prova.** Le confidenze `high`, `medium` e `low` descrivono come è stata risolta una chiamata, non che venga eseguita. Dispatch dinamico, reflection, dependency injection e route registrate come stringhe possono lasciare archi mancanti o errati.
 - **Lessicale, non semantica.** La ricerca usa le parole che scrivi, le loro radici e un piccolo elenco di sinonimi comuni di programmazione; non traduce una domanda e non usa embedding. Chiedi all’agente di riformulare la richiesta in termini di codice: la [guida alla ricerca per agenti](docs/AGENT_SEARCH.md) lo fa.
 - **I collegamenti HTTP sono abbinati, non risolti.** Richiesta e route vengono collegate per metodo e percorso: `medium` se il percorso è identico, `low` se combacia solo la parte finale (URL base o prefisso di montaggio sconosciuti). Le richieste fatte con un tuo wrapper (`api(path)`), gli URL costruiti lontano dalla chiamata, lo smistamento scritto a mano e le route in repository separati non vengono collegati.
@@ -482,7 +483,7 @@ scripts/cg selftest
 <a id="news"></a>
 ## Novità
 
-**Prossima versione (su main) — chiamate sugli oggetti in Java, Dart e Swift misurate contro i compilatori, Flutter fra i linguaggi**
+**Prossima versione (su main) — chiamate sugli oggetti in Java, Dart, Swift e Go misurate contro i compilatori, Flutter fra i linguaggi**
 
 - **Java risolve le chiamate sugli oggetti.** Ricevitori tipati, ereditarietà, overload con le tre fasi di Java, generici; i test raggiungono il codice principale. Contro `javac`: Apache Commons Lang dal 2,4% al 99,0% delle chiamate, jsoup dal 3,0% al 99,1%, nessun arco `high` sbagliato ([JAVA](docs/JAVA.md)).
 - **Dart risolve le chiamate sugli oggetti.** Campi, parametri e variabili tipati, costruttori, tipi di ritorno, catene, `widget` di Flutter, `ref.read`/`watch` di Riverpod, mixin, part ed export. Contro l'analizzatore Dart: un'app Flutter dall'8,6% al 98,7%, il framework Flutter dal 2,2% al 76,3%, nessun arco `high` sbagliato ([DART](docs/DART.md)).
@@ -490,6 +491,7 @@ scripts/cg selftest
 - **I limiti vengono dichiarati.** `cg index` e `cg stats` contano, per linguaggio, le chiamate con un nome del progetto che restano scollegate; `impact` e `callers` le elencano. Le chiamate su tipi esterni (`List`, `BuildContext`, `ref` di Riverpod) e nei file generati (`*.g.dart`) sono contate a parte, così restano i buchi veri: nell'app il 94% delle chiamate con un nome del progetto è collegato.
 - **`high` significa un solo bersaglio possibile.** Un metodo con override nel progetto dà archi medium verso il metodo dichiarato e ogni override, in Java e Dart.
 - **Swift risolve le chiamate sugli oggetti.** Tipi, estensioni e protocolli dell'intero modulo, ricevitori tipati, overload scelti dalle etichette; la sintassi recente che la grammatica non conosce viene letta. Contro `swiftc`: Alamofire dallo 0% all'80,9% delle chiamate, nessun arco `high` sbagliato ([SWIFT](docs/SWIFT.md)). Nell'app Flutter misurata è collegato l'80% delle chiamate iOS con un nome del progetto.
+- **Go segue i ricevitori più a fondo.** Risultati di chiamate (`r := NewRouter()`), campi delle struct, `range` sulle slice, metodi promossi e interfacce (medium, con ogni implementazione), con visibilità precisa per blocco. Contro `go/types`: chi dal 60,0% al 96,2%, cobra dall'85,4% al 94,3% delle chiamate, nessun arco `high` sbagliato ([GO](docs/GO.md)).
 - **Canali di piattaforma Flutter.** `invokeMethod('m')` su un `MethodChannel` è collegato al codice Swift, Kotlin o Java che risponde a `m`; i file Kotlin sono indicizzati per le dichiarazioni ([CHANNELS](docs/CHANNELS.md)).
 - **Route con nome di Flutter.** `pushNamed(Schermata.routeName)`, `Navigator.pushNamed(context, '/x')` o un aiuto che riceve una costante di route sono collegati alla schermata registrata in `routes:` o in un `GoRoute`, così `impact` su una schermata mostra chi la apre.
 - **Le cartelle `storage`, `cache`, `build`** dentro `lib/` o `src/` vengono indicizzate (prima erano saltate a qualunque profondità).

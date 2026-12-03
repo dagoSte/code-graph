@@ -60,8 +60,9 @@ class Go(unittest.TestCase):
         self.assertEqual(self.targets('Run'), {('app.go','helper'),('app.go','after'),
                          ('types.go','Repo.Save'),('lib/ops.go','Export')})
         self.assertEqual(self.targets('Typed'), {('types.go','Repo.Save'),('types.go','Repo.Value')})
-        self.assertEqual(self.targets('Indirect'), set())
-        self.assertTrue(all(conf == 'high' for *_, conf in self.edges()))
+        # Through an interface the dynamic type decides: the declared method and every implementation are medium.
+        self.assertEqual({conf for _, owner, _, _, conf in self.edges() if owner == 'Indirect'}, {'medium'})
+        self.assertTrue(all(conf == 'high' for _, owner, _, _, conf in self.edges() if owner != 'Indirect'))
         self.assertEqual(dict(self.rows("SELECT qname,kind FROM symbols WHERE qname IN ('Repo','Runner')")),
                          dict(Repo='class', Runner='interface'))
         with contextlib.closing(cg.connect(self.root)) as db:
@@ -184,7 +185,7 @@ class Go(unittest.TestCase):
         self.assertEqual(self.targets('Dot'), set())
         self.assertEqual(self.targets('Concrete'), {('lib/a.go','Repo.Save')})
 
-    def test_promoted_interfaces_aliases_generic_receivers_and_shadowed_types_abstain(self):
+    def test_promoted_interfaces_aliases_generic_receivers_and_shadowed_types(self):
         self.put('a.go', 'package app\ntype Base struct{}; func(b Base) Save(){}\n'
                  'type Embed struct{ Base }; type Contract interface{ Save() }; type Alias = Base\n'
                  'type Generic[T any] struct{}; func(g Generic[T]) Save(){}\n'
@@ -193,7 +194,12 @@ class Go(unittest.TestCase):
                  'func TypeParam[Base any](e Base){ e.Save() }\n'
                  'func Expression(e Base){ Base.Save(e) }\n')
         self.index()
-        for caller in ('Promoted','ViaInterface','Aliased','GenericRecv','TypeParam','Expression'):
+        self.assertEqual(self.targets('Promoted'), {('a.go','Base.Save')})   # promoted through the embedded Base
+        self.assertEqual(self.targets('Aliased'), {('a.go','Base.Save')})
+        self.assertEqual(self.targets('GenericRecv'), {('a.go','Generic.Save')})
+        self.assertEqual({(name, conf) for _, owner, _, name, conf in self.edges() if owner == 'ViaInterface'},
+                         {('Contract.Save','medium'),('Base.Save','medium'),('Generic.Save','medium')})
+        for caller in ('TypeParam','Expression'):
             self.assertEqual(self.targets(caller), set(), caller)
 
     def test_generic_receiver_parameters_shadow_package_functions(self):
@@ -305,7 +311,7 @@ class Go(unittest.TestCase):
         self.index()
         self.assertEqual(set(self.rows('''SELECT c.recv_name,b.qname FROM edges e JOIN calls c ON c.id=e.call_id
             JOIN symbols a ON a.id=e.caller_id JOIN symbols b ON b.id=e.callee_id WHERE a.qname='Multiple' ''')),
-            {('','build'),('r','Repo.Save'),('p','Tiny.Save')})
+            {('','build'),('r','Repo.Save'),('p','Tiny.Save'),('q','Repo.Save')})   # q is what build() returns
 
     def test_explicit_interface_types_are_not_replaced_by_literal_types(self):
         self.put('a.go','package app\ntype Repo struct{};func(r *Repo) Save()int{return 1}\n'
@@ -314,7 +320,9 @@ class Go(unittest.TestCase):
                  'func Named(){var r Contract=&Repo{};r=&Other{};_=r.Save()}\n'
                  'func Control(){r:=Repo{};_=r.Save()}\n')
         self.index()
-        self.assertEqual(self.targets('Anonymous'),set());self.assertEqual(self.targets('Named'),set())
+        self.assertEqual(self.targets('Anonymous'),set())
+        self.assertEqual({(name,conf) for _,owner,_,name,conf in self.edges() if owner=='Named'},
+                         {('Contract.Save','medium'),('Repo.Save','medium'),('Other.Save','medium')})
         self.assertEqual(self.targets('Control'),{('a.go','Repo.Save')})
 
     def test_control_headers_and_nested_bindings_do_not_leak_receiver_types(self):
@@ -327,11 +335,13 @@ class Go(unittest.TestCase):
                  'func Lambda(){_=func(){r:=Repo{};_=r.Save()}}\n'
                  'func Captured(){r:=Repo{};_=func(){_=r.Save()}}\n')
         self.index()
+        # Inside its block the header's r is a Repo; after the block r is the package value again.
         for name in ('HeaderIf','HeaderFor','HeaderSwitch','Inner','Lambda'):
-            self.assertEqual(self.targets(name),set(),name)
+            self.assertEqual(self.targets(name),{('a.go','Repo.Save')},name)
+            self.assertEqual(self.rows(f"SELECT count(*) FROM edges e JOIN symbols a ON a.id=e.caller_id WHERE a.qname='{name}'"),[(1,)],name)
         self.assertEqual(self.targets('Captured'),{('a.go','Repo.Save')})
 
-    def test_literal_aliases_generics_and_shadowed_type_names_still_abstain(self):
+    def test_literal_aliases_generics_and_shadowed_type_names(self):
         self.put('a.go','package app\ntype Repo struct{};func(r Repo) Save(){}\n'
                  'type Alias=Repo;type Generic[T any]struct{};func(g Generic[T]) Save(){}\n'
                  'func Local(){type Repo struct{Save func()};r:=Repo{func(){}};r.Save()}\n'
@@ -339,7 +349,8 @@ class Go(unittest.TestCase):
                  'func TypeParam[Repo interface{~struct{};Save()}](){r:=Repo{};r.Save()}\n'
                  'func Control(){r:=Repo{};r.Save()}\n')
         self.index()
-        for name in ('Local','Aliased','GenericLiteral','TypeParam'):self.assertEqual(self.targets(name),set(),name)
+        for name in ('Local','TypeParam'):self.assertEqual(self.targets(name),set(),name)   # a local type or type parameter hides Repo
+        self.assertEqual(self.targets('Aliased'),{('a.go','Repo.Save')});self.assertEqual(self.targets('GenericLiteral'),{('a.go','Generic.Save')})
         self.assertEqual(self.targets('Control'),{('a.go','Repo.Save')})
 
     def test_imported_literal_types_keep_module_boundary_and_reference_rules(self):
@@ -368,8 +379,11 @@ class Go(unittest.TestCase):
                  'func Control(){r:=Repo{};_=r.Save();_=r.Save}\n')
         for full in (False,True):
             self.index(full=full)
+            # Before its declaration, and inside its own initializer, r is the package value (Other, not typed here);
+            # after it, r is the local Repo.
             for name in ('Before','TypedBefore','Initializer','VarInitializer','TypedInitializer','MultipleInitializer','CaptureBefore'):
-                self.assertEqual(self.targets(name),set(),name)
+                self.assertEqual(self.targets(name),{('a.go','Repo.Save')},name)
+                self.assertEqual(self.rows(f"SELECT count(*) FROM edges e JOIN symbols a ON a.id=e.caller_id WHERE a.qname='{name}'"),[(1,)],name)
                 self.assertEqual(self.rows('''SELECT b.qname FROM symbol_refs r JOIN symbols a ON a.id=r.owner_id
                     JOIN symbols b ON b.id=r.target_id WHERE a.qname='''+"'"+name+"'"),[],name)
             self.assertEqual(self.targets('Control'),{('a.go','Repo.Save')})
@@ -435,7 +449,7 @@ class Go(unittest.TestCase):
                         LEFT JOIN symbols b ON b.id=e.callee_id WHERE a.qname='Entry' AND c.name='Save' ORDER BY c.line'''),
                         [(0,'A.Save'),(1,None)])
                     self.assertEqual(self.targets('FuncDrive'),set())
-                    self.assertEqual(self.rows("SELECT dynamic,recv FROM calls c JOIN symbols a ON a.id=c.caller_id WHERE a.qname='FuncDrive'"),[(1,'go_dynamic')])
+                    self.assertEqual([(d,r.split('@')[0]) for d,r in self.rows("SELECT dynamic,recv FROM calls c JOIN symbols a ON a.id=c.caller_id WHERE a.qname='FuncDrive'")],[(1,'go_dynamic')])
                     self.assertEqual(self.targets('FuncControl'),{('a.go',function)})
                     self.assertEqual(self.targets('MethodDrive'),set())
                     self.assertEqual(self.targets('MethodControl'),{('a.go','A.'+method)})

@@ -23,13 +23,19 @@ reviewed before the first commit; Git history starts with 1.1.1.
   closures. Files with `@unchecked`, `any`, `nonisolated(unsafe)`, `.success(())`, typed throws or
   `#if` inside a type are read (they were excluded, and so was every file with an `import`). Against
   `swiftc`: Alamofire from 0% to 80.9% of the calls, no wrong high-confidence edge ([SWIFT](docs/SWIFT.md)).
+- **Go follows receivers further.** Receivers are typed from call results the project declares,
+  other locals, `range` over declared slices and struct fields along a chain; methods are promoted
+  through embedded fields, aliases and generic types; a call through an interface gives medium edges
+  to the interface method and every implementation. Locals are scoped to their block from the end of
+  their declaration, to the byte. Against `go/types`: chi from 60.0% to 96.2% of the calls, cobra from
+  85.4% to 94.3%, no wrong high-confidence edge ([GO](docs/GO.md)).
 - **Overridden methods are medium, in Java and Dart.** When project subtypes override the
   method a call binds, the object decides at run time: the declared method and every override
   are medium edges. `high` now means the one definition the call can reach.
 - **Calls on outside types are counted apart.** A Java or Dart call on a `List`, a
   `BuildContext`, a `String` or another type the project does not declare is recorded as
   external; `cg stats` (`external_receivers`) and the index warning no longer count it as a
-  gap. Index format 1.6.4: existing indexes are rebuilt.
+  gap. Index format 1.6.5: existing indexes are rebuilt.
 - **Dart files with dot shorthands and null-aware elements are read.** `.circular(8)`,
   `const .all(8)`, `return .idle` (Dart 3.10) and `[?a, ?b]` (Dart 3.8) are hidden from the
   pinned grammar with every byte in place, so the rest of the file resolves; the shorthand

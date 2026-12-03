@@ -1,4 +1,4 @@
-# Go adapter: supported analysis subset
+# Go adapter: calls resolved from declared types
 
 Initial development contract, base `0591fc7`. Target: the Go 1.23 language subset described
 below, using the pinned tree-sitter grammar. Parser availability does not establish
@@ -26,18 +26,18 @@ whole-language support. Indexing never runs Go, downloads modules or invokes a c
 - Resolve unique package-level functions across files of the same package. Resolve
   local-module imports (explicit aliases or the target's declared package name) only
   within the caller's nearest `go.mod` boundary. Imported names must be exported.
-- Resolve directly declared methods on unambiguous concrete receiver parameters or
-  explicitly typed outer-body local variables. Direct outer-body `var` and `:=`
-  declarations can also retain the type written in a `T{}` or `&T{}` initializer,
-  including parentheses, comments, imported types and one-to-one initializer lists.
-  Addressable value variables may call pointer receiver methods. Interface receivers,
-  promoted embedded methods, method expressions,
-  type aliases, unresolved/generic receiver types and inferred return types abstain.
-- Local receiver hints remain conservative across the whole function. A name used
-  before its declaration or anywhere in that declaration's initializers cannot take
-  the new local type: those uses may refer to an outer binding. Omit that name's hint
-  for the whole owner, including for explicit local types. Control-header, implicit
-  switch/select case blocks and nested declarations supply blockers, not receiver hints.
+- **Typed receivers.** A receiver is typed from its parameter or receiver declaration, from a local
+  declared with a type or built by `T{}`/`&T{}`, from a call whose result the project declares
+  (`r := NewRouter()`, `r, err := New()`, `c.Root().Usage()`), from another local (`p := c`), from
+  `range` over a slice the project declares (`for _, x := range c.commands`), and from struct
+  fields along a chain (`s.mux.Get()`). Each local is visible only in its block, after its
+  declaration: its own initializer, uses before it, a sibling `case` block and the code after an
+  `if`/`for`/`switch` header still see the outer binding. A local type or a type parameter with the
+  type's name hides it.
+- **Members.** A type's methods, also promoted through embedded fields, through type aliases and on
+  generic types. A call through an interface gives medium edges to the interface method and to the
+  method of every project type that has all of the interface's methods (Go needs no declaration).
+  Method expressions (`T.Save(t)`) and values of outside types are not linked.
   This also applies to explicit types and grouped `var` declarations. Package-level
   variables, copies of other variables and arbitrary initializer expressions supply
   no new receiver inference. Method values remain references, not invocations.
@@ -63,6 +63,20 @@ whole-language support. Indexing never runs Go, downloads modules or invokes a c
   symlinked and oversized boundaries; these markers are not source-file contents.
   Workspace selection, cross-module dependencies, `replace`, vendoring and GOPATH
   resolution are outside this increment. Workspace mode abstains on imported targets.
+
+## Measured against go/types (3 December 2026)
+
+`golang.org/x/tools/go/packages` loaded each module with its tests and the Go 1.27.4 type
+checker; every call it binds to a function or method declared in the module was compared with
+code-graph's edge at the same line and name.
+
+| Project | Calls the type checker binds to the module | Found, engine 1.9.0 | Found, this engine | Found with high confidence | Wrong high edges |
+|---|---:|---:|---:|---:|---:|
+| go-chi/chi (with tests) | 1,359 | 60.0% | 96.2% | 86.8% | 0 of 1,179 |
+| spf13/cobra (with tests) | 2,191 | 85.4% | 94.3% | 94.3% | 0 of 2,067 |
+
+No high edge lands on a call the type checker binds outside the module. What is missed is mostly
+receivers produced by function values, map and channel elements, and generic results.
 
 ## Consumers and verification
 
