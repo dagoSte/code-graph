@@ -377,7 +377,7 @@ Every command takes `--root <project>` **before** the command name. Run `index` 
 | `verify <sym> --plan` | Readable test plan with per-test and aggregate argv; `--json` keeps structured evidence. A proposal: nothing is run. |
 | `review [--base REF] [--staged]` | Readable baseline, findings and test summary; `--json` keeps the full structured diff analysis. |
 | `check` / `dead [--all]` | Candidates: arity, missing methods, duplicates, cycles, security (hardcoded keys, secrets named for the browser, unverified Stripe webhooks); symbols without known callers. |
-| `routes [--unlinked]` | HTTP routes (Express/Hono, Next.js, Flask, FastAPI, Django, Laravel, Go, Spring) and the requests that reach them (`fetch`, axios, `requests`/`httpx`, Go `net/http`, Dart `http`/dio); each match becomes a graph edge, so `impact` on a handler shows the frontend code that calls it. |
+| `routes [--unlinked]` | HTTP routes (Express/Hono, Next.js, Flask, FastAPI, Django, Laravel, Go, Spring) and the requests that reach them (`fetch`, axios, `requests`/`httpx`, Go `net/http`, Dart `http`/dio); each match becomes a graph edge, so `impact` on a handler shows the frontend code that calls it. Also Flutter platform channels: a Dart `invokeMethod('m')` and the Swift, Kotlin or Java handler of `m` on the same channel ([CHANNELS](docs/CHANNELS.md)). |
 | `architecture` / `stats` | Resource observations kept apart from calls; index coverage. |
 | `export [--symbol <sym>] [--depth 2]` | A self-contained offline HTML graph (no server, network or CDN). |
 | `explore` / `mcp` | The dashboard; the MCP server on stdio. |
@@ -436,6 +436,7 @@ Each language has a written contract: what is resolved, and where the analysis d
 | Dart | Libraries, parts, exports, local `package:` imports; calls on typed objects, constructors, Flutter `widget`, Riverpod providers | [DART](docs/DART.md) |
 | Java | Packages, imports and modules (tests reach main code); calls on typed objects, inheritance, overloads with Java's three phases, generics, overrides as medium | [JAVA](docs/JAVA.md) |
 | Swift | File-local private/static subset; overloads and imports abstain | [SWIFT](docs/SWIFT.md) |
+| Kotlin | Declarations only (classes, objects, functions) for search, maps and Flutter platform channels; calls are not resolved | [CHANNELS](docs/CHANNELS.md) |
 | SQLite SQL | Tables, views and queries with read/write observations, separate from calls | [SQL](docs/SQL.md) |
 
 ### How far call linking goes
@@ -448,8 +449,9 @@ were compared with what the compiler itself binds, call by call, on real project
 | Java | Apache Commons Lang, 656 files, against `javac` | 99.0% | 87.3% | 0 of 38,706 | untyped lambda parameters, generic results inferred from the call's target, reflection |
 | Java | jsoup, 216 files, against `javac` | 99.1% | 87.9% | 0 of 19,904 | as above |
 | Dart | a Flutter app with Riverpod and Drift, 201 files, against the Dart analyzer | 98.7% | 83.0% | 0 of 2,391 | generic inference (`List<T>.where((r) => r.x())`), `dynamic` |
-| Dart | the Flutter framework, 2,900 files | 76.2% | 72.4% | 0 of 154,338 | generic inference, dot shorthands (`.circular(8)`: the type comes from the context), 17 files the parser cannot read |
+| Dart | the Flutter framework, 2,900 files | 76.3% | 72.5% | 0 of 154,528 | generic inference, dot shorthands (`.circular(8)`: the type comes from the context), 17 files the parser cannot read |
 | Python, JS/TS, PHP, Go, Swift | not yet compared with a compiler | — | — | — | see each contract; `cg stats` counts the unlinked calls |
+| Dart ↔ Swift/Kotlin/Java | Flutter platform channels, matched by channel and method name | every literal `invokeMethod` with a handler | — (medium) | — | a channel or method name built at run time |
 
 How to read an edge:
 

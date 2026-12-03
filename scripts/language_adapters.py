@@ -24,7 +24,8 @@ def last_seg(value):
 ADAPTERS = {}
 for family, filename in (("python", "language_python.py"), ("php", "language_php.py"),
                          ("js", "language_javascript.py"), ("go", "language_go.py"), ("dart", "language_dart.py"),
-                         ("java", "language_java.py"), ("swift", "language_swift.py"), ("sql", "language_sql.py")):
+                         ("java", "language_java.py"), ("swift", "language_swift.py"), ("sql", "language_sql.py"),
+                         ("kotlin", "language_kotlin.py")):
     shared = {name: globals()[name] for name in ("CLASSLIKE", "LANG_BY_EXT", "fam", "txt", "last_seg")}
     adapter = runpy.run_path(str(Path(__file__).with_name(filename)), init_globals=shared)
     ADAPTERS[family] = adapter

@@ -422,6 +422,15 @@ class Dart(unittest.TestCase):
         self.assertEqual(generated,[('lib/a.g.dart',)])
         self.assertEqual((coverage['unlinked_project_names'],coverage['unlinked_in_generated']),(0,1))
 
+    def test_generic_call_with_one_type_and_one_argument_is_a_call(self):
+        # The grammar reads `x.m<T>(a)` as `(x.m < T) > (a)`; Dart has no chained comparison, so it is a call.
+        self.put('lib/a.dart',"class Repo { T load<T>(int x) => throw 1; }\n"
+                 "Future<void> f(Repo r) async { final a = await r.load<String>(1); final b = r.load<int>(2); final c = 1 < 2; }\n")
+        self.index()
+        with contextlib.closing(sqlite3.connect(self.root/'.code-graph/graph.db')) as db:
+            loads=db.execute("SELECT count(*) FROM edges e JOIN calls c ON c.id=e.call_id WHERE c.name='load'").fetchone()[0]
+        self.assertEqual(loads,2)
+
     def test_dot_shorthands_and_null_aware_elements_are_read(self):
         source=("enum Status { idle, done }\n"
                 "class Repo { void save() {} }\n"

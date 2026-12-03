@@ -452,9 +452,43 @@ def cascaded(ex, node, owner):
     return True
 
 
+def generic_call(ex, node, owner):
+    """`x.m<T>(a)` read by the grammar as `(x.m < T) > (a)`. Dart has no chained comparison (`a < b > c` does not
+    compile), so this shape is always a generic call: record it like the grammar's own `x.m<T, U>(a)`."""
+    parts = children(node)
+    if len(parts) != 3 or parts[0].type != 'relational_expression' or txt(parts[1]) != '>' or parts[2].type != 'parenthesized_expression':
+        return False
+    inner = children(parts[0])
+    if len(inner) < 3 or txt(inner[-2]) != '<' or inner[-1].type not in ('identifier','type_identifier'):
+        return False
+    items = inner[:-2]
+    if len(items) == 1 and items[0].type in ('unary_expression','await_expression'):
+        current = items[0]
+        while current.type in ('unary_expression','await_expression') and len(children(current)) >= 1:
+            items = children(current)
+            if len(items) == 1 and items[0].type in ('unary_expression','await_expression'):
+                current = items[0]
+                continue
+            break
+    if not items or not member_name(items[-1]):
+        return False
+    receiver = chain(items[:-1]) if len(items) > 1 else ''
+    name = member_name(items[-1])
+    if len(items) > 1 and not receiver:
+        return False
+    if len(items) == 1:   # m<T>(a): a call of a function or a local
+        name, receiver = txt(items[0]), ''
+    ex.calls.append(dict(caller=owner, name=name, recv='dart_selector' if receiver else 'dart_function', recv_name=receiver,
+                         line=items[-1].start_point[0]+1, column_bytes=items[-1].start_point[1], nargs=1, splat=0, dynamic=0,
+                         end=(node.end_point[0]+1, node.end_point[1])))
+    return True
+
+
 def collect(ex, root, owner):
     heads = set()
     for node in nodes(root, prune=True):
+        if node.type == 'relational_expression' and generic_call(ex, node, owner):
+            continue
         if node.type == 'selector' and any(child.type == 'argument_part' for child in node.named_children):
             argument = next(child for child in node.named_children if child.type == 'argument_part')
             for head in handle_call(ex, argument, owner): heads.add((head.start_byte,head.end_byte))

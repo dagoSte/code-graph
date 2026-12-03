@@ -111,7 +111,7 @@ with code-graph's edge at the same line and name.
 | Project | Calls the analyzer resolves | Found, engine 1.9.0 | Found, this engine | Found with high confidence | High edges wrong |
 |---|---:|---:|---:|---:|---:|
 | Flutter app with Riverpod and Drift (201 files) | 2,879 | 8.6% | 98.7% | 83.0% | 0 of 2,391 |
-| Flutter framework `packages/flutter` (2,900 files) | 213,268 | 2.2% | 76.2% | 72.4% | 0 of 154,338 |
+| Flutter framework `packages/flutter` (2,900 files) | 213,268 | 2.2% | 76.3% | 72.5% | 0 of 154,528 |
 
 Remeasured on 3 December 2026 after overridden members became medium (see Members above)
 and dot shorthands and null-aware elements became readable: the framework's unreadable

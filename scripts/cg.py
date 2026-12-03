@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.6.1"
+INDEX_VERSION = "1.6.2"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -2026,6 +2026,15 @@ _SEARCH_MODULE = {}
 _HTTP_MODULE = {}
 
 
+_CHANNEL_MODULE = {}
+
+
+def channel_module():
+    if not _CHANNEL_MODULE:
+        _CHANNEL_MODULE.update(runpy.run_path(str(Path(__file__).with_name('channel_links.py'))))
+    return _CHANNEL_MODULE
+
+
 def http_module():
     if not _HTTP_MODULE:
         _HTTP_MODULE.update(runpy.run_path(str(Path(__file__).with_name('http_links.py'))))
@@ -2144,7 +2153,8 @@ def cmd_index(a):
                        [(fid, ids[o["owner"]], o["kind"], o["callee"], o["line"], o["value"], o["value_kind"]) for o in ex.observations])
         db.executemany("INSERT INTO observations(file_id,owner_id,kind,callee,line,value,value_kind) VALUES(?,?,?,?,?,?,?)",
                        [(fid, ids[o["owner"]], o["kind"], o["callee"], o["line"], o["value"], o["value_kind"])
-                        for o in http_module()['extract'](rel, lang, src.decode('utf-8', 'replace'), ex.syms)])
+                        for o in http_module()['extract'](rel, lang, src.decode('utf-8', 'replace'), ex.syms)
+                        + channel_module()['extract'](rel, lang, src.decode('utf-8', 'replace'), ex.syms)])
         if lang == 'php':
             # Internal provenance is deleted with its file; IDs bind it to the exact fact, not a line guess.
             for table, value_kind, facts in (('symbol_refs','reference_id',ex.references),('calls','call_id',ex.calls)):
@@ -2723,6 +2733,7 @@ def resolve(db):
     db.executemany("INSERT OR IGNORE INTO external_calls VALUES(?)", external_calls)
     # HTTP request -> route handler: the only edges allowed across languages (method + path evidence, at most medium).
     http_edges = http_module()['link'](db)
+    channel_module()['link'](db)
     db.execute("UPDATE symbol_refs SET target_id=NULL")
     for reference_id, fid, owner, name, receiver, ref_kind, ref_line in db.execute("SELECT id,file_id,owner_id,name,receiver,kind,line FROM symbol_refs").fetchall():
         targets = []
@@ -3327,8 +3338,12 @@ def cmd_dead(a):
 def cmd_routes(a):
     db = connect(a.root)
     result = http_module()['report'](db)
+    channels = channel_module()['report'](db)
     if a.unlinked:
         result['requests'] = [r for r in result['requests'] if not r['links']]
+        channels['calls'] = [c for c in channels['calls'] if not c['handlers']]
+    if channels['calls'] or channels['handlers_without_dart_call']:
+        result['platform_channels'] = channels
     if a.json:
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return
@@ -3351,6 +3366,21 @@ def cmd_routes(a):
                 print(f"    ask your agent: {request['prompt']}")
     print(f"-- {result['linked']} requests linked, {result['unlinked']} without an endpoint. Matched by method and path, "
           "not by a resolved call: confirm in the source." + ("" if a.unlinked else " --unlinked adds a ready request for your agent."))
+    if channels['calls'] or channels['handlers_without_dart_call']:
+        print(f"platform channels ({len(channels['calls'])} Dart calls):")
+        for call in channels['calls'][:a.limit]:
+            head = f"  {call['channel']} {call['method']:24} {call['caller']['file']}:{call['line']}" if call['caller'] else f"  {call['channel']} {call['method']}"
+            if not call['handlers']:
+                print(f"{head} -> no native handler found")
+            for handler in call['handlers']:
+                print(f"{head} -> {handler.get('symbol', '?')} {handler.get('file', '')}:{handler.get('line', '')} [{handler['language']}]")
+                head = ' ' * len(head)
+        if channels['handlers_without_dart_call'] and not a.unlinked:
+            print(f"  native handlers with no literal Dart call ({len(channels['handlers_without_dart_call'])}):")
+            for handler in channels['handlers_without_dart_call'][:a.limit]:
+                where_ = handler['handler']
+                print(f"    {handler['channel']} {handler['method']:24} {where_['file']}:{handler['line']}" if where_ else f"    {handler['channel']} {handler['method']}")
+        print("-- Matched by channel and method name, not by a resolved call (medium). A name built at run time is not followed.")
 
 
 def cmd_check(a):

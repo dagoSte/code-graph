@@ -21,7 +21,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Calls on outside types are counted apart.** A Java or Dart call on a `List`, a
   `BuildContext`, a `String` or another type the project does not declare is recorded as
   external; `cg stats` (`external_receivers`) and the index warning no longer count it as a
-  gap. Index format 1.6.1: existing indexes are rebuilt.
+  gap. Index format 1.6.2: existing indexes are rebuilt.
 - **Dart files with dot shorthands and null-aware elements are read.** `.circular(8)`,
   `const .all(8)`, `return .idle` (Dart 3.10) and `[?a, ?b]` (Dart 3.8) are hidden from the
   pinned grammar with every byte in place, so the rest of the file resolves; the shorthand
@@ -37,6 +37,18 @@ reviewed before the first commit; Git history starts with 1.1.1.
   any language) are marked: `cg stats` shows their unlinked calls apart. In the measured app
   the linked share of calls with a project name reaches 94%, and none of the 4,005 calls marked
   external reaches project code.
+- **Flutter platform channels link Dart to native code.** `invokeMethod('m')` (also
+  `invokeListMethod`/`invokeMapMethod`) on a `MethodChannel('name')` is linked to the Swift,
+  Kotlin or Java code that answers `m` on the same channel (`case "m":`, `"m" ->`,
+  `call.method == "m"`): to the function the branch calls when the file declares it, else to the
+  function that registers the handler. Medium edges, across languages, like HTTP links. `cg routes`
+  lists the channel calls and the native handlers no literal Dart call reaches
+  ([CHANNELS](docs/CHANNELS.md)). In the measured app: 17 edges over 5 channels, iOS and Android.
+- **Kotlin files are indexed** for declarations (classes, objects, functions), so search, maps
+  and channel links reach them; Kotlin calls are not resolved.
+- **Dart generic calls with one type and one argument are calls.** The grammar reads
+  `await x.m<T>(a)` as two comparisons; that shape cannot be a comparison in Dart, so it is
+  recorded as the call it is.
 - **The READMEs show what each language links**, measured against the compiler where one was
   available, and how to read `high`, `medium` and unlinked calls.
 

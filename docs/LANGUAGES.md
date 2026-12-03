@@ -16,6 +16,7 @@ No adapter claims complete language or cross-dialect semantics.
 | JavaScript / TypeScript / TSX | `language_javascript.py` | Call extraction, module bindings, exports and module resolution |
 | Go | `language_go.py` | Package declarations, receiver facts and isolated local-module resolution |
 | Dart | `language_dart.py` | Libraries with parts and exports, relative/local package imports with URI identity guards, calls on objects whose class the source states, overrides in project subtypes |
+| Kotlin | `language_kotlin.py` | Declarations (classes, objects, functions) for search, maps and [platform channels](CHANNELS.md); no call resolution |
 | Java | `language_java.py` | Package, import and module type binding; calls on typed receivers through the project hierarchy, overloads, generics, overrides as medium |
 | Swift | `language_swift.py` | File-local private functions/static methods, explicit SDK and overload abstentions |
 | SQL (SQLite subset) | `language_sql.py` | Source declarations and resource read/write observations, separate from call edges |
