@@ -1,0 +1,53 @@
+"""TypeScript bindings that must not be certain when the compiler would bind elsewhere."""
+import argparse
+import contextlib
+import importlib.util
+import io
+from pathlib import Path
+import tempfile
+import unittest
+
+REPO = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('cg_ts_tests', REPO / 'scripts/cg.py')
+cg = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cg)
+
+
+class TypeScriptBindings(unittest.TestCase):
+    def index(self, files):
+        temp = tempfile.TemporaryDirectory(prefix='cg-ts-'); self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        for path, text in files.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True); (root / path).write_text(text)
+        with contextlib.redirect_stdout(io.StringIO()):
+            cg.cmd_index(argparse.Namespace(root=str(root), full=False))
+        with contextlib.closing(cg.connect(str(root))) as db:
+            return {(a, b, conf) for a, b, conf in db.execute(
+                'SELECT sa.qname,sb.qname,e.conf FROM edges e JOIN symbols sa ON sa.id=e.caller_id JOIN symbols sb ON sb.id=e.callee_id')}
+
+    def test_interface_calls_are_medium_with_every_implementation(self):
+        edges = self.index({'src/router.ts': 'export interface Router { add(p: string): void }\n'
+                            'export class Trie implements Router { add(p: string) {} }\nexport class Linear implements Router { add(p: string) {} }\n',
+                            'src/app.ts': "import { Router } from './router'\nexport class App { router: Router\n"
+                            "  constructor(r: Router) { this.router = r }\n  run() { this.router.add('/x') } }\n"})
+        self.assertEqual({(b, c) for a, b, c in edges if a == 'App.run'},
+                         {('Router.add', 'medium'), ('Trie.add', 'medium'), ('Linear.add', 'medium')})
+
+    def test_es_modules_see_only_declared_or_imported_classes(self):
+        edges = self.index({'src/types.ts': 'export interface Response { ok: boolean }\nexport class Box { constructor() {} }\n',
+                            'src/use.ts': "import { helper } from './helper'\nexport function make() { helper(); return new Response('x') }\n",
+                            'src/helper.ts': 'export function helper() {}\n'})
+        self.assertEqual({b for a, b, c in edges if a == 'make'}, {'helper'})   # the global Response, not the project's type
+
+    def test_class_fields_and_function_locals_shadow_methods_and_module_functions(self):
+        edges = self.index({'src/r.ts': 'export interface Router { match(p: string): string }\n'
+                            'export function match(p: string) { return p }\n'
+                            'export class Fast implements Router { match: (p: string) => string = match }\n'
+                            'export function use(f: Fast) { return f.match("x") }\n'
+                            'export function outer() { const match = (p: string) => p; return match("y") }\n'})
+        self.assertFalse({b for a, b, c in edges if a == 'use' and c != 'low'})   # the field, not Router.match nor match()
+        self.assertEqual({b for a, b, c in edges if a == 'outer'}, {'outer.match'})   # the local arrow function
+
+
+if __name__ == '__main__':
+    unittest.main()

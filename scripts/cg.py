@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.6.5"
+INDEX_VERSION = "1.6.6"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -1184,6 +1184,10 @@ class Extractor:
         if t == "public_field_definition":
             ty = self.clean_type(txt(n.child_by_field_name("type")))
             nm = n.child_by_field_name("name")
+            if cls is not None and nm is not None and self.f == "js":
+                # A class field holding a function (`match = match`): a call of that name is not a method's.
+                self.observations.append(dict(owner=cls, kind='js.field', callee=txt(nm)[:160], line=n.start_point[0] + 1,
+                                              value='', value_kind='field'))
             if cls is not None and nm is not None:
                 ty = ty or self.new_type(n.child_by_field_name("value"))
                 if ty:
@@ -1192,10 +1196,14 @@ class Extractor:
         if t == "variable_declarator":
             left, right = n.child_by_field_name("name"), n.child_by_field_name("value")
             ty = self.clean_type(txt(n.child_by_field_name("type"))) or self.new_type(right)
+            if self.f == "js" and left is not None and left.type == "identifier" and self.syms[func]["kind"] in ("function", "method"):
+                # A local of a function hides module functions of that name inside it.
+                self.observations.append(dict(owner=func, kind='js.local', callee=txt(left)[:160], line=n.start_point[0] + 1,
+                                              value='', value_kind='local'))
         else:
             left, right = n.child_by_field_name("left"), n.child_by_field_name("right")
             ty = self.new_type(right) or (self.python_type(txt(n.child_by_field_name("type"))) if t == "assignment" and self.f == "python" else self.clean_type(txt(n.child_by_field_name("type"))) if t == "assignment" else None)
-            if not ty and self.f == "python" and right is not None and right.type == "identifier":
+            if not ty and self.f in ("python", "js") and right is not None and right.type == "identifier":
                 ty = self.vtypes.get(func, {}).get(txt(right))  # self.repo = repo keeps the parameter's annotation
         if left is None:
             return
@@ -1214,7 +1222,7 @@ class Extractor:
             if obj is not None and attr is not None and txt(obj) in ("$this", "self", "this"):
                 if ty:
                     self.ctypes[cls][txt(attr)] = ty
-                else:
+                elif self.f != "js":   # a TypeScript field keeps its declared type whatever is assigned
                     self.ctypes[cls].pop(txt(attr), None)
 
     def type_of(self, obj, func, cls):
@@ -2282,6 +2290,8 @@ def resolve(db):
             raise
     db.execute("DELETE FROM edges")
     db.execute("DELETE FROM external_calls")
+    js_fields = set(db.execute("SELECT owner_id,callee FROM observations WHERE kind='js.field'"))
+    js_locals = set(db.execute("SELECT owner_id,callee FROM observations WHERE kind='js.local'"))
     external_calls = []
     syms = {}
     by_name = defaultdict(list)
@@ -2404,6 +2414,9 @@ def resolve(db):
         ks = [k for k in classes_by_name.get(last_seg(raw), []) if fam(langs[file_of[k]]) == fam(langs[fid])]
         if binding:
             ks = import_match(fid, ks, last_seg(raw), binding[1])
+        elif fam(langs[fid]) == "js" and imports.get(fid):
+            # An ES module sees only what it declares or imports: `new Response()` here is the runtime's global.
+            ks = [k for k in ks if file_of[k] == fid]
         elif len(ks) > 1:
             ks = [k for k in ks if file_of[k] == fid] or import_match(fid, ks, last_seg(raw)) or ks
         return ks[:5], ("high" if len(ks) == 1 else "low")
@@ -2657,6 +2670,8 @@ def resolve(db):
         elif recv == 'none' and langs[fid] == 'php' and '\\' not in rname and cid in php_function_calls:
             targets = php_functions.get(php_function_calls[cid], [])
             conf = 'high' if len(targets) == 1 else 'low'
+        elif recv == "none" and fam(langs[fid]) == "js" and (caller, name) in js_locals:
+            continue   # const match = ...; match(): the local, not a module function
         elif recv == "none":
             binding = bindings.get((fid, name))
             others = [b for b in effective(fid, name, occurrences.get((fid, name), [])) if b != binding] \
@@ -2711,11 +2726,16 @@ def resolve(db):
         elif recv == "typed":
             ks, conf = class_targets(fid, rname)
             for k in ks:
+                if (k, name) in js_fields and not methods_of.get(k, {}).get(name):
+                    continue   # the class's own field shadows the interface method of that name
                 m = find_method(k, name)
                 if m:
                     targets.extend(m)
                     if syms[syms[m[0]][3]][2] in ("interface", "trait") or syms[k][2] == "interface":
-                        targets.extend(impls(k, name))  # chiamata via interfaccia: anche le implementazioni
+                        more = impls(k, name)  # chiamata via interfaccia: anche le implementazioni
+                        targets.extend(more)
+                        if more:
+                            conf = "medium"  # the object decides at run time: no single certain target
                 else:  # interfaccia/astratta: le implementazioni nelle sottoclassi
                     targets.extend(impls(k, name))
                     conf = "medium" if targets else conf

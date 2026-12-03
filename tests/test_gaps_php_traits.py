@@ -47,15 +47,16 @@ class TraitPrecedence(unittest.TestCase):
             (root / 'a.php').write_text((REPO / 'tests/fixtures/gaps_php/traits_static_contracts/a.php').read_text())
             with contextlib.redirect_stdout(io.StringIO()):
                 cg.cmd_index(argparse.Namespace(root=str(root), full=False))
-            for target, caller in [('I.m', 'useit'), ('Base.n', 'Base.run')]:
+            # A call through an interface with implementations is medium: the object decides at run time.
+            for target, caller, confidence in [('I.m', 'useit', 'medium'), ('Base.n', 'Base.run', 'high')]:
                 with self.subTest(target=target):
                     output = io.StringIO()
                     with contextlib.redirect_stdout(output):
                         cg.cmd_impact(argparse.Namespace(root=str(root), target='a.php:' + target,
-                            min_conf='high', depth=1, file=False, json=True, limit=100))
+                            min_conf=confidence, depth=1, file=False, json=True, limit=100))
                     items = json.loads(output.getvalue())['items']
                     self.assertEqual({item['symbol']['name'] for item in items}, {caller})
-                    self.assertTrue(all(item['chain'][0]['confidence'] == 'high' for item in items))
+                    self.assertTrue(all(item['chain'][0]['confidence'] == confidence for item in items))
 
 
 if __name__ == '__main__':
