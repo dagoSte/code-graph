@@ -193,7 +193,7 @@ shop/api.py:18-20 function handle_cancel
 $ cg context cancel_order --max-chars 1500
 ## TARGET cancel_order shop/orders.py:17
 def cancel_order(order):
-revision 18a14e6843c360163ead562fbb3ff05c067c987d8ee9075c5c0570f8b44f6143
+revision d5552d393715ae0a5e71449f4c9986f9c7e48b15ebf2890f7493b62772836897
 profile change · conf ≥ medium
 ## CALLERS (4/4)
 cancel_unpaid shop/admin.py:5 [high] @shop/admin.py:6 :: def cancel_unpaid(orders):

@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.6.6"
+INDEX_VERSION = "1.6.7"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -1331,7 +1331,7 @@ class Extractor:
                     raw = re.sub(r"[<\[].*", "", txt(b))  # via generics: Foo<T>, Mapping[str, X]
                     for part in re.split(r"[,\s]+", raw.replace("extends", " ").replace("implements", " ")):
                         if part and re.match(r"^[\w$\\.]+$", part):
-                            self.bases.append((sidx, part if self.f == "php" else last_seg(part)))
+                            self.bases.append((sidx, part if self.f in ("php", "python") else last_seg(part)))  # python: keep the module of a dotted base
         if self.f == "php":
             body = n.child_by_field_name("body")
             for c in (body.named_children if body is not None else []):
@@ -2404,12 +2404,23 @@ def resolve(db):
         hit = php_fq.get(fq.lower()) or ([] if "\\" in raw else php_fq.get(raw.lower(), []))
         return hit
 
+    file_modules = {data[0]: sid for sid, data in syms.items() if data[2] == "module"}
+
     def class_targets(fid, raw):
         """-> (lista classi, confidenza). Lista vuota = esterna al progetto."""
         if langs[fid] == "php":
             hit = php_class(fid, raw)
             return (hit or [])[:1], "high"
         binding = bindings.get((fid, raw))
+        if not binding and langs[fid] == "python" and "." in raw:
+            # urllib.request.Request: a dotted base names its module; only a project module can supply the class.
+            module = qualified_module(fid, raw.rpartition(".")[0], file_modules.get(fid))
+            if not module:
+                return [], "high"
+            pool = [k for k in classes_by_name.get(last_seg(raw), []) if langs[file_of[k]] == "python"]
+            # A project package may re-export the class (httpx.MockTransport): its unique homonym then.
+            ks = import_match(fid, pool, last_seg(raw), module) or (pool if len(pool) == 1 and module_files(fid, module) else [])
+            return ks[:5], ("high" if len(ks) == 1 else "low")
         raw = binding[0] if binding else raw
         ks = [k for k in classes_by_name.get(last_seg(raw), []) if fam(langs[file_of[k]]) == fam(langs[fid])]
         if binding:

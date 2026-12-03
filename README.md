@@ -453,7 +453,8 @@ were compared with what the compiler itself binds, call by call, on real project
 | Swift | Alamofire, 41 files, against `swiftc` | 80.9% | 56.2% | 0 of 687 | `$0` closure parameters, `.member` shorthands, generic results |
 | Go | go-chi/chi and spf13/cobra with tests, against `go/types` | 96.2% / 94.3% | 86.8% / 94.3% | 0 of 3,246 | function values, map and channel elements, generic results |
 | TypeScript | hono, 314 files, against `tsc` | 70.2% | 70.0% | 0 (5 on lines with nested `new`, checked right) | callback parameters typed by inference (`app.get('/', (c) => c.text())`), builder chains (zod: 19.0%) |
-| Python, JavaScript, PHP | not yet compared with a compiler | — | — | — | see each contract; `cg stats` counts the unlinked calls |
+| Python | rich and httpx with tests, against mypy | 88.5% / 71.4% | 77.2% / 64.6% | 0 of 4,346 | values returned by calls (`response = client.get()`), `with ... as x`, module constants |
+| JavaScript, PHP | not yet compared with a compiler | — | — | — | see each contract; `cg stats` counts the unlinked calls |
 | Dart ↔ Swift/Kotlin/Java | Flutter platform channels, matched by channel and method name | every literal `invokeMethod` with a handler | — (medium) | — | a channel or method name built at run time |
 | Dart navigation | Flutter named routes (`pushNamed`, `routes:`, `GoRoute`) | every literal route or route constant with a registered screen | — (medium) | — | a route name built at run time |
 
@@ -466,7 +467,7 @@ How to read an edge:
 <a id="limits"></a>
 ## Limits
 
-- **Coverage differs by language.** Java, Dart, Swift, Go and TypeScript are measured against their compilers (table above); the other languages have written contracts but no such measurement yet. Every index states how many calls stayed unlinked.
+- **Coverage differs by language.** Java, Dart, Swift, Go, TypeScript and Python are measured against their compilers (table above); the other languages have written contracts but no such measurement yet. Every index states how many calls stayed unlinked.
 - **A guide, not a proof.** Confidence `high`, `medium` and `low` describe how a call was resolved, not that it runs. Dynamic dispatch, reflection, dependency injection and string-registered routes can leave edges missing or wrong.
 - **Lexical, not semantic.** Search matches the words you use, their roots and a small list of common programming synonyms; it does not translate a question or use embeddings. Ask the agent to reformulate a request into code terms — the [agent search guide](docs/AGENT_SEARCH.md) does this.
 - **HTTP links are matched, not resolved.** A request and a route are linked by method and path: `medium` for an exact path, `low` when only the end of the path matches (unknown base URL or mount prefix). Requests sent through your own wrapper (`api(path)`), URLs built far from the call, hand-written dispatch and routes in separate repositories are not linked.
@@ -494,6 +495,7 @@ scripts/cg selftest
 - **Swift resolves calls on objects.** Types, extensions and protocols across a module, typed receivers, overloads chosen by argument labels; newer syntax the grammar lacks is read. Against `swiftc`: Alamofire 0% → 80.9% of the calls, no wrong high-confidence edge ([SWIFT](docs/SWIFT.md)). In the measured Flutter app, 80% of the iOS calls with a project name are linked.
 - **Go follows receivers further.** Call results (`r := NewRouter()`), struct fields, `range` over slices, promoted methods and interfaces (medium, with every implementation), with block-precise scopes. Against `go/types`: chi 60.0% → 96.2%, cobra 85.4% → 94.3% of the calls, no wrong high-confidence edge ([GO](docs/GO.md)).
 - **TypeScript: no more wrong certain edges.** Measured against `tsc` on hono, 30 high-confidence edges were wrong and 251 landed on calls to outside code: interface calls went to every implementation as certain, `new Response()` reached a project type of that name, a class field or a local was hidden by a method or a module function of the same name. All are fixed: 0 wrong (coverage unchanged: 70.2% of hono's calls, 19.0% of zod's builder chains).
+- **Python measured against mypy.** rich: 88.5% of the calls found, httpx: 71.4%, no wrong high-confidence edge. The comparison found one rule: a dotted base (`class C(urllib.request.Request)`) named a project class of the same name; it now resolves through its module.
 - **Flutter platform channels.** `invokeMethod('m')` on a `MethodChannel` links to the Swift, Kotlin or Java code that answers `m`; Kotlin files are indexed for declarations ([CHANNELS](docs/CHANNELS.md)).
 - **Flutter named routes.** `pushNamed(Screen.routeName)`, `Navigator.pushNamed(context, '/x')` or a helper fed a route constant link to the screen registered in `routes:` or a `GoRoute`, so `impact` on a screen shows who opens it.
 - **Folders named `storage`, `cache`, `build`** inside `lib/` or `src/` are indexed (they were skipped at any depth).

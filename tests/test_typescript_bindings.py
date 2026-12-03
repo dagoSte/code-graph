@@ -1,4 +1,4 @@
-"""TypeScript bindings that must not be certain when the compiler would bind elsewhere."""
+"""TypeScript and Python bindings that must not be certain when the compiler or type checker would bind elsewhere."""
 import argparse
 import contextlib
 import importlib.util
@@ -47,6 +47,18 @@ class TypeScriptBindings(unittest.TestCase):
                             'export function outer() { const match = (p: string) => p; return match("y") }\n'})
         self.assertFalse({b for a, b, c in edges if a == 'use' and c != 'low'})   # the field, not Router.match nor match()
         self.assertEqual({b for a, b, c in edges if a == 'outer'}, {'outer.match'})   # the local arrow function
+
+
+class PythonBases(TypeScriptBindings):
+    def test_a_dotted_outside_base_is_not_a_project_class_of_that_name(self):
+        edges = self.index({'pkg/__init__.py': 'from .models import Request, Mock\n',
+                            'pkg/models.py': 'class Request:\n    def __init__(self):\n        pass\n'
+                            'class Mock:\n    def __init__(self):\n        pass\n',
+                            'pkg/compat.py': 'import urllib.request\nimport pkg\n'
+                            'class Compat(urllib.request.Request):\n    def __init__(self):\n        super().__init__("x")\n'
+                            'class Fake(pkg.Mock):\n    def __init__(self):\n        super().__init__()\n'})
+        self.assertFalse({b for a, b, c in edges if a == 'Compat.__init__'})   # urllib's Request, not the project's
+        self.assertEqual({b for a, b, c in edges if a == 'Fake.__init__'}, {'Mock.__init__'})   # re-exported by the package
 
 
 if __name__ == '__main__':
