@@ -1,4 +1,4 @@
-"""TypeScript, Python and PHP bindings that must not be certain when the compiler or type checker would bind elsewhere."""
+"""TypeScript, JavaScript, Python and PHP bindings that must not be certain when the compiler or type checker would bind elsewhere."""
 import argparse
 import contextlib
 import importlib.util
@@ -93,6 +93,19 @@ class PhpDeclaredTypes(TypeScriptBindings):
         for caller in ('App.__construct', 'App.run'):
             self.assertEqual({(b, c) for a, b, c in edges if a == caller and b.endswith('seed')},
                              {('Dispatch.seed', 'medium'), ('Impl.seed', 'medium'), ('Other.seed', 'medium')}, caller)
+
+
+class JavaScriptImports(TypeScriptBindings):
+    def test_default_imports_and_requires_reach_the_class_and_globals_stay_outside(self):
+        edges = self.index({'lib/Manager.js': 'class Manager {\n  constructor() {}\n  use(x) { return x }\n}\nexport default Manager;\n',
+                            'lib/Store.js': 'class Store {\n  constructor() {}\n  get(k) { return k }\n}\nmodule.exports = Store;\n',
+                            'lib/FormData.js': 'export class FormData { append() {} }\n',
+                            'test/a.test.js': "import Manager from '../lib/Manager.js';\n"
+                            'export function run() { const m = new Manager(); m.use(1); }\n',
+                            'test/b.test.cjs': "const Store = require('../lib/Store.js');\n"
+                            'function check() { const s = new Store(); s.get(1); const f = new FormData(); f.append(); }\nmodule.exports = check;\n'})
+        self.assertEqual({b for a, b, c in edges if a == 'run' and c == 'high'}, {'Manager.constructor', 'Manager.use'})
+        self.assertEqual({b for a, b, c in edges if a == 'check' and c != 'low'}, {'Store.constructor', 'Store.get'})   # FormData is the global
 
 
 if __name__ == '__main__':

@@ -455,7 +455,7 @@ sono stati confrontati, chiamata per chiamata e su progetti reali, con ciò che 
 | TypeScript | hono, 314 file, contro `tsc` | 71,9% | 71,7% | 0 (5 su righe con `new` annidati, verificati giusti) | parametri delle callback tipati per inferenza (`app.get('/', (c) => c.text())`), catene di builder (zod: 19,1%) |
 | Python | rich e httpx con i test, contro mypy | 94,6% / 73,0% | 83,3% / 66,2% | 0 su 4.618 | contenitori generici, costanti di modulo, valori senza tipo di ritorno dichiarato |
 | PHP | monolog e Slim con i test, contro PHPStan | 92,1% / 80,4% | 91,7% / 78,4% | 0 su 4.620 | metodi ristretti da `instanceof` a una sotto-interfaccia, valori tipati solo dal PHPDoc |
-| JavaScript | non ancora confrontato con un compilatore | — | — | — | vedi il contratto; `cg stats` conta le chiamate scollegate |
+| JavaScript | express e axios con i test, contro `tsc --checkJs` | 98,3% / 91,4% | 97,9% / 86,6% | 0 su 2.563 | valori costruiti da factory e callback, oggetti estesi a runtime |
 | Dart ↔ Swift/Kotlin/Java | canali di piattaforma Flutter, abbinati per nome del canale e del metodo | ogni `invokeMethod` letterale con un gestore | — (medium) | — | un nome di canale o di metodo costruito a runtime |
 | Navigazione Dart | route con nome di Flutter (`pushNamed`, `routes:`, `GoRoute`) | ogni route letterale o costante con una schermata registrata | — (medium) | — | un nome di route costruito a runtime |
 
@@ -468,7 +468,7 @@ Come leggere un arco:
 <a id="limits"></a>
 ## Limiti
 
-- **La copertura dipende dal linguaggio.** Java, Dart, Swift, Go, TypeScript, Python e PHP sono misurati contro i loro compilatori (tabella sopra); gli altri linguaggi hanno contratti scritti ma non ancora questa misura. Ogni indicizzazione dice quante chiamate sono rimaste scollegate.
+- **La copertura dipende dal linguaggio.** Java, Dart, Swift, Go, TypeScript, JavaScript, Python e PHP sono misurati contro i loro compilatori (tabella sopra); gli altri linguaggi hanno contratti scritti ma non ancora questa misura. Ogni indicizzazione dice quante chiamate sono rimaste scollegate.
 - **Una guida, non una prova.** Le confidenze `high`, `medium` e `low` descrivono come è stata risolta una chiamata, non che venga eseguita. Dispatch dinamico, reflection, dependency injection e route registrate come stringhe possono lasciare archi mancanti o errati.
 - **Lessicale, non semantica.** La ricerca usa le parole che scrivi, le loro radici e un piccolo elenco di sinonimi comuni di programmazione; non traduce una domanda e non usa embedding. Chiedi all’agente di riformulare la richiesta in termini di codice: la [guida alla ricerca per agenti](docs/AGENT_SEARCH.md) lo fa.
 - **I collegamenti HTTP sono abbinati, non risolti.** Richiesta e route vengono collegate per metodo e percorso: `medium` se il percorso è identico, `low` se combacia solo la parte finale (URL base o prefisso di montaggio sconosciuti). Le richieste fatte con un tuo wrapper (`api(path)`), gli URL costruiti lontano dalla chiamata, lo smistamento scritto a mano e le route in repository separati non vengono collegati.
@@ -486,7 +486,7 @@ scripts/cg selftest
 <a id="news"></a>
 ## Novità
 
-**Prossima versione (su main) — chiamate sugli oggetti risolte dai tipi dichiarati in Java, Dart, Swift, Go, Python, TypeScript e PHP, misurate contro i loro compilatori; Flutter fra i linguaggi**
+**Prossima versione (su main) — chiamate sugli oggetti risolte dai tipi dichiarati in tutti e otto i linguaggi, misurate contro i loro compilatori; Flutter fra i linguaggi**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/news-coverage-dark.svg">

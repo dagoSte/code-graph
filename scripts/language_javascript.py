@@ -581,10 +581,17 @@ class JsModuleFacts:
         if spec is not None:
             binding = ("ns", spec, n.start_byte)
             self.via_require[binding] = (func, n.start_byte)
+            if func == 0:
+                self.class_import(local, "required", spec, n)
         elif value is not None and value.type == "await_expression" and value.named_children:
             spec = self.imported(value.named_children[0])
             binding = ("dyn", spec, n.start_byte) if spec is not None else None
         self.local(func, local, block, binding, n.start_byte)
+
+    def class_import(self, local, kind, spec, node):
+        """A module-level `import X from './x'` or `const X = require('./x')`: where `new X()` and an X-typed value lead."""
+        self.ex.observations.append(dict(owner=0, kind="js.class_import", callee=str(local)[:160], line=node.start_point[0] + 1,
+                                         value=json.dumps([kind, spec]), value_kind="json"))
 
     def import_names(self, n, scope):
         source = n.child_by_field_name("source")
@@ -601,6 +608,8 @@ class JsModuleFacts:
             for c in clause.named_children:
                 if c.type == "identifier":
                     self.names[scope][js_name(c)] = ("default", spec, n.start_byte)
+                    if scope == 0:
+                        self.class_import(js_name(c), "default", spec, n)
                     self.declared[self.names[scope][js_name(c)]] = (scope, js_name(c))
                 elif c.type == "namespace_import":
                     local = next((x for x in c.named_children if x.type == "identifier"), None)

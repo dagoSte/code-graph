@@ -43,6 +43,11 @@ reviewed before the first commit; Git history starts with 1.1.1.
   mypy binds to project code (88.5% and 71.4% before), hono 71.9%, with no wrong high-confidence edge. A dotted base
   class (`urllib.request.Request`) is resolved through its module: it no longer names a project
   class that merely shares the last segment; a project package's re-export still does.
+- **JavaScript measured against `tsc --checkJs`.** On express and axios (with tests) code-graph finds
+  98.3% and 91.4% of the calls the checker binds to project code, with no wrong high-confidence
+  edge. `import X from './x'` and `const X = require('./x')` lead `new X()` and X-typed values to the
+  module's default export or its class of that name; in a CommonJS file too, a class neither declared
+  nor required is the runtime's global (`new FormData()`).
 - **PHP measured against PHPStan.** On monolog and Slim (with tests) code-graph finds 92.1% and
   80.4% of the calls PHPStan binds to project code, with no wrong high-confidence edge. A declared
   property or parameter type (`MiddlewareDispatcherInterface $d`) now wins over a value assigned to
@@ -53,7 +58,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Calls on outside types are counted apart.** A Java or Dart call on a `List`, a
   `BuildContext`, a `String` or another type the project does not declare is recorded as
   external; `cg stats` (`external_receivers`) and the index warning no longer count it as a
-  gap. Index format 1.6.9: existing indexes are rebuilt.
+  gap. Index format 1.7.0: existing indexes are rebuilt.
 - **Dart files with dot shorthands and null-aware elements are read.** `.circular(8)`,
   `const .all(8)`, `return .idle` (Dart 3.10) and `[?a, ?b]` (Dart 3.8) are hidden from the
   pinned grammar with every byte in place, so the rest of the file resolves; the shorthand

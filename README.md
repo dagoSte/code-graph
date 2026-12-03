@@ -455,7 +455,7 @@ were compared with what the compiler itself binds, call by call, on real project
 | TypeScript | hono, 314 files, against `tsc` | 71.9% | 71.7% | 0 (5 on lines with nested `new`, checked right) | callback parameters typed by inference (`app.get('/', (c) => c.text())`), builder chains (zod: 19.1%) |
 | Python | rich and httpx with tests, against mypy | 94.6% / 73.0% | 83.3% / 66.2% | 0 of 4,618 | generic containers, module constants, values without a declared return type |
 | PHP | monolog and Slim with tests, against PHPStan | 92.1% / 80.4% | 91.7% / 78.4% | 0 of 4,620 | methods narrowed by `instanceof` to a sub-interface, values typed only by PHPDoc |
-| JavaScript | not yet compared with a compiler | — | — | — | see the contract; `cg stats` counts the unlinked calls |
+| JavaScript | express and axios with tests, against `tsc --checkJs` | 98.3% / 91.4% | 97.9% / 86.6% | 0 of 2,563 | values built by factories and callbacks, objects extended at run time |
 | Dart ↔ Swift/Kotlin/Java | Flutter platform channels, matched by channel and method name | every literal `invokeMethod` with a handler | — (medium) | — | a channel or method name built at run time |
 | Dart navigation | Flutter named routes (`pushNamed`, `routes:`, `GoRoute`) | every literal route or route constant with a registered screen | — (medium) | — | a route name built at run time |
 
@@ -468,7 +468,7 @@ How to read an edge:
 <a id="limits"></a>
 ## Limits
 
-- **Coverage differs by language.** Java, Dart, Swift, Go, TypeScript, Python and PHP are measured against their compilers (table above); the other languages have written contracts but no such measurement yet. Every index states how many calls stayed unlinked.
+- **Coverage differs by language.** Java, Dart, Swift, Go, TypeScript, JavaScript, Python and PHP are measured against their compilers (table above); the other languages have written contracts but no such measurement yet. Every index states how many calls stayed unlinked.
 - **A guide, not a proof.** Confidence `high`, `medium` and `low` describe how a call was resolved, not that it runs. Dynamic dispatch, reflection, dependency injection and string-registered routes can leave edges missing or wrong.
 - **Lexical, not semantic.** Search matches the words you use, their roots and a small list of common programming synonyms; it does not translate a question or use embeddings. Ask the agent to reformulate a request into code terms — the [agent search guide](docs/AGENT_SEARCH.md) does this.
 - **HTTP links are matched, not resolved.** A request and a route are linked by method and path: `medium` for an exact path, `low` when only the end of the path matches (unknown base URL or mount prefix). Requests sent through your own wrapper (`api(path)`), URLs built far from the call, hand-written dispatch and routes in separate repositories are not linked.
@@ -486,7 +486,7 @@ scripts/cg selftest
 <a id="news"></a>
 ## What's new
 
-**Next version (on main) — calls on objects resolved from declared types in Java, Dart, Swift, Go, Python, TypeScript and PHP, measured against their compilers; Flutter across languages**
+**Next version (on main) — calls on objects resolved from declared types in all eight languages, measured against their compilers; Flutter across languages**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/news-coverage-dark.svg">

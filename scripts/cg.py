@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.6.9"
+INDEX_VERSION = "1.7.0"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -2359,6 +2359,10 @@ def resolve(db):
     db.execute("DELETE FROM edges")
     db.execute("DELETE FROM external_calls")
     js_fields = set(db.execute("SELECT owner_id,callee FROM observations WHERE kind='js.field'"))
+    js_holder = {}
+    js_module_files = {fid for fid, _ in db.execute("SELECT file_id,callee FROM observations WHERE kind='js.class_import'")}
+    js_class_imports = {(fid, local): tuple(json.loads(value)) for fid, local, value in db.execute(
+        "SELECT file_id,callee,value FROM observations WHERE kind='js.class_import'")}
     js_locals = set(db.execute("SELECT owner_id,callee FROM observations WHERE kind='js.local'"))
     external_calls = []
     syms = {}
@@ -2548,7 +2552,14 @@ def resolve(db):
         ks = [k for k in classes_by_name.get(last_seg(raw), []) if fam(langs[file_of[k]]) == fam(langs[fid])]
         if binding:
             ks = import_match(fid, ks, last_seg(raw), binding[1])
-        elif fam(langs[fid]) == "js" and imports.get(fid):
+        elif fam(langs[fid]) == "js" and (fid, raw) in js_class_imports:
+            # import X from './x' / const X = require('./x'): the module's default export, or its class of that name
+            kind, spec = js_class_imports[(fid, raw)]
+            modules_now = js_holder.get("js") or JsModules(db, syms, by_name, bindings, find_method)
+            js_holder["js"] = modules_now   # class bases are resolved before the call loop builds it
+            files = set(modules_now.files(fid, spec))
+            ks = [k for k in modules_now.default_of(files) if syms[k][2] in CLASSLIKE] or [k for k in ks if file_of[k] in files]
+        elif fam(langs[fid]) == "js" and (imports.get(fid) or fid in js_module_files):
             # An ES module sees only what it declares or imports: `new Response()` here is the runtime's global.
             ks = [k for k in ks if file_of[k] == fid]
         elif len(ks) > 1:
@@ -2640,7 +2651,8 @@ def resolve(db):
             module_files_of[(target, dots)] = found
         return found
 
-    js = JsModules(db, syms, by_name, bindings, find_method)
+    js = js_holder.get("js") or JsModules(db, syms, by_name, bindings, find_method)
+    js_holder["js"] = js
 
     candidate_index = {}
 

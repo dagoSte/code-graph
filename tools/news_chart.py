@@ -18,6 +18,8 @@ ROWS = [  # language, project, share of the calls the compiler binds to project 
     ('Python', 'httpx', 73.0),
     ('TypeScript', 'hono', 71.9),
     ('TypeScript', 'zod', 19.1),
+    ('JavaScript', 'express', 98.3),
+    ('JavaScript', 'axios', 91.4),
     ('PHP', 'monolog', 92.1),
     ('PHP', 'Slim', 80.4),
 ]
