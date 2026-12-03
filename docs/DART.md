@@ -1,4 +1,4 @@
-# Dart adapter: first supported analysis subset
+# Dart adapter: analysis subset
 
 Development contract, base `ab99c2d`. Target: Dart 3.6 syntax within the subset
 below, using tree-sitter-language-pack 0.13.0. A parser accepting syntax does not
@@ -29,17 +29,42 @@ network access or project execution.
   abstain. Multiple imports with one prefix require a unique visible declaration.
 - Resolve local `package:` imports through the bounded [root JSON configuration
   and URI identity subset](DART_PACKAGES.md), without Pub or SDK discovery.
-- Resolve explicitly qualified static methods on a unique class declared in the
-  caller's library. Instance, interface, inherited, extension and mixin dispatch,
-  constructors and imported-class method chains remain unresolved.
-- All resolution from class/mixin/extension member contexts abstains: field and
-  inherited-member shadowing are not inferred. Whole-function shadowing considers
-  parameters, type parameters, local functions/variables, loops, catches and nested
-  callbacks. Pattern-bearing scopes abstain entirely. This can omit valid calls,
-  but must not turn local values into package functions or import prefixes.
-- Part/part-of libraries and syntax with parser errors are searchable, but neither
-  callers nor targets participate in resolution. Conditional/deferred imports,
-  `dart:` SDK resolution and re-export traversal remain outside the supported subset.
+- Resolve calls on objects whose class the source states: typed fields, parameters
+  and locals (`final ProfileRepository repository`), constructor values
+  (`final x = Repo()`, `Repo.named()`, `const Repo()`), declared return types
+  (`final l = L.of(context)`, `await load()` from `Future<T>`), record typedefs
+  (`p.habits`), `this.x`, `x!`, `a ?? b` when both sides agree, chains through fields,
+  getters and calls (`widget.controller.toggle()`, `agent(xs).refresh()`), for-in
+  over `List<T>`/`Iterable<T>`/`Set<T>`, untyped closure parameters from the callback
+  type the called function declares (`_update(n, (row) => row.withEvent())`), and
+  cascades (`Log()..record(e)`). Flutter `State<W>`/`ConsumerState<W>` give
+  `widget` the type `W`; Riverpod `ref.read(p)`/`ref.watch(p)` give the `T` of a
+  `Provider<T>` and `p.notifier` the controller of a `NotifierProvider<C, S>` family.
+- Members are looked up in the class, its mixins and superclasses declared in the
+  project. The declared member is the high-confidence static target; overrides in
+  project subtypes (`extends`, `with`, `implements`) are added as medium, because the
+  object at run time can be any of them. A call on an abstract interface method
+  therefore reaches every implementation. Extension methods resolve when exactly one
+  extension in scope declares the name on the class or a supertype.
+- Inside a class, an unqualified name is the class member when the class or its
+  project supertypes declare it. When a supertype is outside the project (Flutter
+  `State`, Drift `Table`), a top-level function of that name is linked as medium:
+  the outside supertype could declare it too. Constructors (`Repo()`, `Repo.named()`)
+  link to the declared constructor, or to the class when none is declared. Local
+  functions are symbols (`HistoryTrend.build.paint`) with their own calls.
+- A variable declared more than once in a function uses the declaration whose
+  block contains the call. Parameters, locals, loop variables, catches and names a
+  pattern binds still shadow outer names; `dynamic`, external types and generic
+  element types other than the three collections stay unresolved.
+- A library and its `part` files share one namespace and the library's imports;
+  a missing or broken part keeps the whole library out. `export` (with `show`/`hide`)
+  is followed through project files. An import of an outside package or `dart:`
+  library cannot hide a project name: two imports binding a used name are a compile
+  error. Conditional and deferred imports still abstain.
+- A file with a parser error is excluded from resolution, except three forms the
+  grammar recovers exactly: `library;`, an empty object pattern `case Ok():` and a
+  null-aware element `[?x]`. Dot shorthands (`.circular(8)`, Dart 3.10) are not
+  recovered reliably and keep their file out; `cg index` names those files.
   URI escapes, interpolation, query/fragment and encoded paths are not followed.
   No pubspec resolution, config generation or implicit compiler/dependency discovery.
 - Calls and references use exclusive Dart resolution. High confidence describes
@@ -50,6 +75,29 @@ fingerprint and readonly CLI/MCP query interfaces apply unchanged. Changing an
 import changes the source hash; target changes/deletions trigger global resolution.
 No DB migration or dependency is introduced. Search and impact use existing APIs;
 `package:test` callback discovery is not implemented or inferred from names.
+
+## Measured against the Dart analyzer (2 December 2026)
+
+The Dart analyzer (package `analyzer` 14.7, Dart 3.14) resolved every method call
+and constructor in two projects. Each analyzer target inside the project was compared
+with code-graph's edge at the same line and name.
+
+| Project | Calls the analyzer resolves | Found, engine 1.9.0 | Found, this engine | High edges wrong |
+|---|---:|---:|---:|---:|
+| Flutter app with Riverpod and Drift (201 files) | 2,879 | 8.6% | 98.6% | 0 of 2,699 |
+| Flutter framework `packages/flutter` (2,900 files) | 212,630 | 2.2% | 68.8% | 0 of 143,939 |
+
+The comparison found four wrong rules before release, each now a test: a local
+function in another block hiding a global one, an unreadable mixin skipped in member
+lookup, a mixin's `on` type followed as if inherited, and type promotion (`if (a is T)`).
+A receiver tested with `is`, `as` or a `switch` pattern in the function now gets medium
+edges: its static type can be a subtype there.
+
+Medium edges are the overrides a call can reach at run time; the analyzer reports only
+the static target, so they are counted apart. In the framework, 480 files use dot
+shorthands the parser cannot read and stay out (`cg index` names them); most other
+missed calls need generic inference (`Signal<T>.value`, `List<T>.where((r) => r.x())`)
+or getters returning generic types.
 
 ## Verification
 

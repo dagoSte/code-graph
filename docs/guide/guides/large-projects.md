@@ -31,12 +31,13 @@ public/vendor/*
 <!-- cg: stats -->
 ```text
 $ cg stats
-engine 1.9.0 · index schema 1.4.0 · indexed 2026-11-16 14:06:27
+engine 1.9.0 · index schema 1.5.0 · indexed 2026-12-02 13:08:50
 files 11 · lines 165 · symbols 23 · calls 41 · edges 26
 definitions 23 · nodes 34 · resolved callsites 26 · distinct links 25
   edges high: 25
   edges low: 1
 resolved calls to project code: 26/41 (63%) — the rest is stdlib/vendor/external or ambiguous · dynamic: 0
+  python: linked 26 · unlinked with a project name 0 (100% linked)
 ```
 <!-- /cg -->
 

@@ -194,7 +194,7 @@ class Session:
             ignore = self.engine.load_ignore(str(root))
             unsupported = excluded = 0
             for path in candidates:
-                if any(part in self.engine.SKIP_DIRS for part in Path(path).parts[:-1]) or self.engine.ignored(path, ignore):
+                if self.engine.skip_dir(list(Path(path).parts[:-1])) or self.engine.ignored(path, ignore):
                     excluded += 1
                 elif Path(path).suffix not in self.engine.LANG_BY_EXT:
                     unsupported += 1

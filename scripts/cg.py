@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.4.0"
+INDEX_VERSION = "1.5.0"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -27,8 +27,24 @@ JsModuleFacts = LANGUAGE_ADAPTERS["js"]["JsModuleFacts"]
 JsModules = LANGUAGE_ADAPTERS["js"]["JsModules"]
 js_name = LANGUAGE_ADAPTERS["js"]["js_name"]
 js_name_text = LANGUAGE_ADAPTERS["js"]["js_name_text"]
-SKIP_DIRS = {".git", "node_modules", "vendor", "dist", "build", ".build", ".dart_tool", ".next", ".nuxt", "__pycache__", ".venv", "venv",
-             "env", ".tox", ".mypy_cache", ".pytest_cache", "coverage", ".code-graph", "storage", "cache", ".idea", ".vscode"}
+# Tool and dependency folders: never project source, at any depth.
+ALWAYS_SKIP = {".git", "node_modules", "vendor", ".build", ".dart_tool", ".next", ".nuxt", "__pycache__", ".venv", "venv",
+               ".tox", ".mypy_cache", ".pytest_cache", ".code-graph", ".idea", ".vscode"}
+# Output and runtime folders (Laravel storage, build output, coverage reports, a virtualenv named env). The same
+# names are ordinary packages inside a source root (lib/infrastructure/storage, src/main/java/com/acme/build).
+OUTPUT_DIRS = {"dist", "build", "env", "coverage", "storage", "cache"}
+SOURCE_ROOTS = {"lib", "src", "Sources", "pkg", "internal", "test", "tests"}
+SKIP_DIRS = ALWAYS_SKIP | OUTPUT_DIRS
+
+
+def skip_dir(parts):
+    """True when a folder path (its components from the project root) is not project source."""
+    for i, part in enumerate(parts):
+        if part in ALWAYS_SKIP:
+            return True
+        if part in OUTPUT_DIRS and not any(p in SOURCE_ROOTS for p in parts[:i]):
+            return True
+    return False
 MAX_BYTES = 1_000_000
 DB_DIR = ".code-graph"
 
@@ -1460,7 +1476,7 @@ def js_module_config(root):
     """tsconfig/jsconfig 'paths' and 'baseUrl' per folder, and workspace packages; files are only read."""
     import posixpath
     pats = load_ignore(root)
-    listed = [p for p in checkout_files(root) if not any(x in SKIP_DIRS for x in p.split("/")[:-1]) and not ignored(p, pats)]
+    listed = [p for p in checkout_files(root) if not skip_dir(p.split("/")[:-1]) and not ignored(p, pats)]
     wanted = ("tsconfig.json", "jsconfig.json", "package.json", "pnpm-workspace.yaml", "lerna.json")
     present = {p for p in listed if posixpath.basename(p) in wanted}
     jsons = {p for p in listed if p.endswith(".json")}  # tsconfig 'extends' may name any JSON file
@@ -1606,6 +1622,68 @@ def js_dynamic_hint(db, value, sids):
                            saved_chars=measurement["baseline_chars"] - len(text))
 
 
+def unlinked_by_language(db):
+    """Per language: call sites with no edge that use the name of a project function or method.
+    They are the calls the graph could not bind (object receivers, mixins, dispatch): impact can miss them."""
+    names = defaultdict(set)
+    for name, lang in db.execute("SELECT s.name,f.lang FROM symbols s JOIN files f ON f.id=s.file_id "
+                                 "WHERE s.kind IN ('function','method')"):
+        names[fam(lang)].add(name)
+    linked = set(r[0] for r in db.execute("SELECT DISTINCT call_id FROM edges"))
+    out = {}
+    for cid, name, lang in db.execute("SELECT c.id,c.name,f.lang FROM calls c JOIN files f ON f.id=c.file_id "
+                                      "WHERE c.name!='' AND c.name!='<indirect>'"):
+        row = out.setdefault(lang, dict(linked=0, unlinked_project_names=0))
+        if cid in linked:
+            row['linked'] += 1
+        elif name in names[fam(lang)]:
+            row['unlinked_project_names'] += 1
+    for row in out.values():
+        reachable = row['linked'] + row['unlinked_project_names']
+        row['linked_share'] = round(row['linked'] / reachable, 3) if reachable else 1.0
+    return out
+
+
+def coverage_warnings(db):
+    """One line per language whose calls to project names are mostly not linked, and the files whose syntax
+    the parser could not read (their calls are not linked at all)."""
+    lines = []
+    excluded = [path for path, value in db.execute("SELECT f.path,o.value FROM observations o JOIN files f ON f.id=o.file_id "
+                                                   "WHERE o.kind='dart.file'") if json.loads(value).get('excluded')]
+    if excluded:
+        lines.append(f"warning: dart: {len(excluded)} files have syntax the parser does not read (for example dot shorthands "
+                     f"like .circular(8)); their calls and definitions are not linked: {', '.join(sorted(excluded)[:3])}"
+                     + (" ..." if len(excluded) > 3 else ""))
+    for lang, row in sorted(unlinked_by_language(db).items()):
+        if row['unlinked_project_names'] >= 20 and row['linked_share'] < 0.8:
+            lines.append(f"warning: {lang}: {row['unlinked_project_names']} call sites use the name of a project function or method "
+                         f"but are not linked ({round(100 * row['linked_share'])}% linked). Callers and impact can miss them: "
+                         f"check the unlinked call sites that impact lists, or search the name in the source.")
+    return lines
+
+
+def unlinked_same_name(db, sids, limit=20):
+    """Call sites with no edge that use the name of one of these symbols, in the same language family."""
+    out, seen = [], set()
+    total = 0
+    for sid in sids:
+        row = db.execute("SELECT s.name,s.kind,f.lang FROM symbols s JOIN files f ON f.id=s.file_id WHERE s.id=?", (sid,)).fetchone()
+        if not row or row[1] not in ('function', 'method') or row[0] in seen:
+            continue
+        seen.add(row[0])
+        family = [lang for (lang,) in db.execute("SELECT DISTINCT lang FROM files") if fam(lang) == fam(row[2])]
+        marks = ",".join("?" * len(family))
+        base = (f" FROM calls c JOIN files f ON f.id=c.file_id LEFT JOIN symbols o ON o.id=c.caller_id WHERE c.name=? "
+                f"AND f.lang IN ({marks}) AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.call_id=c.id)")
+        total += db.execute("SELECT COUNT(*)" + base, [row[0]] + family).fetchone()[0]
+        out += [dict(file=path, line=line, caller=caller, name=row[0], receiver=receiver or '')
+                for path, line, caller, receiver in db.execute(
+                    "SELECT f.path,c.line,o.qname,c.recv_name" + base + " ORDER BY f.path,c.line LIMIT ?", [row[0]] + family + [limit])]
+    return dict(total=total, sites=out[:limit],
+                note='Call sites with the same name that the graph could not bind to a definition (object receivers, '
+                     'mixins, dispatch). Some may call this symbol: open them before trusting the impact.') if total else None
+
+
 # ----------------------------------------------------------------- indicizzazione
 def local_path(root, rel):
     """Paths from the checkout or DB must stay inside root and never follow links."""
@@ -1641,7 +1719,8 @@ def checkout_files(root):
         pass
     files = []
     for dp, dns, fns in os.walk(root):
-        dns[:] = [d for d in dns if d not in SKIP_DIRS and not d.startswith(".")]
+        here = [] if os.path.relpath(dp, root) == "." else os.path.relpath(dp, root).replace(os.sep, "/").split("/")
+        dns[:] = [d for d in dns if not skip_dir(here + [d]) and not d.startswith(".")]
         files.extend(os.path.relpath(os.path.join(dp, f), root).replace(os.sep, "/") for f in fns)
     return files
 
@@ -1671,7 +1750,7 @@ def list_files(root):
 
 def _list_files(root):
     return [p for p in checkout_files(root)
-            if not any(x in SKIP_DIRS for x in p.split("/")[:-1])
+            if not skip_dir(p.split("/")[:-1])
             and os.path.splitext(p)[1] in LANG_BY_EXT and regular_source(root, p)]
 
 
@@ -1725,7 +1804,7 @@ def js_config_paths(root):
     'extends' names: editing one changes JS/TS resolution, so it is a configuration file of the index."""
     import posixpath
     pats = load_ignore(root)
-    jsons = {p for p in checkout_files(root) if p.endswith(".json") and not any(x in SKIP_DIRS for x in p.split("/")[:-1])
+    jsons = {p for p in checkout_files(root) if p.endswith(".json") and not skip_dir(p.split("/")[:-1])
              and not ignored(p, pats)}
     found, pending = [], sorted(p for p in jsons if posixpath.basename(p) in ("tsconfig.json", "jsconfig.json"))
     while pending and len(found) < 500:
@@ -1800,7 +1879,7 @@ def configuration_files(root):
 
 def go_config_paths(root):
     pats = load_ignore(root)
-    selected = [path for path in checkout_files(root) if not any(part in SKIP_DIRS for part in path.split('/')[:-1])
+    selected = [path for path in checkout_files(root) if not skip_dir(path.split('/')[:-1])
                 and not ignored(path, pats)]
     wanted = {'go.mod', 'go.work'} | {path for path in selected if os.path.basename(path) in ('go.mod', 'go.work')}
     for source in selected:
@@ -1825,7 +1904,7 @@ def java_module_paths(root):
     pats = load_ignore(root)
     wanted = {'module-info.java'}
     for source in checkout_files(root):
-        if not source.endswith('.java') or any(part in SKIP_DIRS for part in source.split('/')[:-1]) or ignored(source,pats) or not regular_source(root,source):
+        if not source.endswith('.java') or skip_dir(source.split('/')[:-1]) or ignored(source,pats) or not regular_source(root,source):
             continue
         for parent in Path(source).parents:
             wanted.add(str(parent/'module-info.java'))
@@ -1841,7 +1920,7 @@ def java_module_paths(root):
 def dart_config_paths(root):
     pats=load_ignore(root);wanted={'.dart_tool/package_config.json'}
     for source in checkout_files(root):
-        if not source.endswith('.dart') or any(part in SKIP_DIRS for part in source.split('/')[:-1]) or ignored(source,pats) or not regular_source(root,source):continue
+        if not source.endswith('.dart') or skip_dir(source.split('/')[:-1]) or ignored(source,pats) or not regular_source(root,source):continue
         wanted.update(str(parent/'.dart_tool/package_config.json') for parent in Path(source).parents)
     result=[]
     for path in sorted(wanted):
@@ -2102,6 +2181,8 @@ def cmd_index(a):
     n = db.execute("SELECT COUNT(*) FROM files").fetchone()[0]
     print(f"index ok: {n} files ({changed} updated, {removed} removed, {skipped} skipped) "
           f"edges={'unchanged' if nedges is None else nedges} in {time.time() - t0:.1f}s")
+    for line in coverage_warnings(db):
+        print(line)
 
 
 def drop_file(db, fid):
@@ -2457,8 +2538,8 @@ def resolve(db):
         upd.append((ks[0] if ks else None, rowid))
     db.executemany("UPDATE bases SET base_id=? WHERE rowid=?", upd)
     out = []
-    rows = db.execute("SELECT id,file_id,caller_id,name,recv,recv_name FROM calls WHERE dynamic=0 AND name!=''").fetchall()
-    for cid, fid, caller, name, recv, rname in rows:
+    rows = db.execute("SELECT id,file_id,caller_id,name,recv,recv_name,line FROM calls WHERE dynamic=0 AND name!=''").fetchall()
+    for cid, fid, caller, name, recv, rname, call_line in rows:
         targets, conf = [], None
         if langs[fid] == 'sql':continue
         if langs[fid] == 'swift':
@@ -2468,7 +2549,7 @@ def resolve(db):
             out.extend((caller, target, cid, 'high') for target in java.targets(fid, caller, name, rname))
             continue
         if langs[fid] == 'dart':
-            out.extend((caller, target, cid, 'high') for target in dart.targets(fid, caller, name, rname))
+            out.extend((caller, target, cid, conf) for target, conf in dart.call_targets(fid, caller, name, rname, call_line))
             continue
         if langs[fid] == 'go':
             targets = go.targets(fid, caller, name, rname, recv.endswith('_generic')) if recv.startswith(('go_function','go_selector')) else []
@@ -2596,7 +2677,7 @@ def resolve(db):
     # HTTP request -> route handler: the only edges allowed across languages (method + path evidence, at most medium).
     http_edges = http_module()['link'](db)
     db.execute("UPDATE symbol_refs SET target_id=NULL")
-    for reference_id, fid, owner, name, receiver, ref_kind in db.execute("SELECT id,file_id,owner_id,name,receiver,kind FROM symbol_refs").fetchall():
+    for reference_id, fid, owner, name, receiver, ref_kind, ref_line in db.execute("SELECT id,file_id,owner_id,name,receiver,kind,line FROM symbol_refs").fetchall():
         targets = []
         if langs[fid] == 'sql':continue
         elif langs[fid] == 'swift':
@@ -2604,7 +2685,7 @@ def resolve(db):
         elif langs[fid] == 'java':
             targets = java.targets(fid, owner, name, receiver)
         elif langs[fid] == 'dart':
-            targets = dart.targets(fid, owner, name, receiver)
+            targets = dart.targets(fid, owner, name, receiver, ref_line)
         elif langs[fid] == 'go':
             targets = go.targets(fid, owner, name, receiver)
         elif langs[fid] == 'php' and reference_id in blocked_php_refs:
@@ -2769,6 +2850,12 @@ def cmd_edges(a, direction):
         print(f"  {'←' if direction == 'in' else '→'} {fmt(db, o)}  [{conf}] @{where}")
     if not nb:
         print('  (none' + (' — possible entrypoint, callback or dynamic call)' if direction == "in" else ")"))
+    if direction == "in":
+        loose = unlinked_same_name(db, [sid], limit=a.limit if hasattr(a, 'limit') else 20)
+        if loose:
+            print(f"  + {loose['total']} unlinked call sites use the name {loose['sites'][0]['name']} (receiver not resolved): open them before trusting this list")
+            for site in loose['sites']:
+                print(f"    ? {site['file']}:{site['line']}" + (f" {site['receiver']}." if site['receiver'] else " ") + site['name'] + (f"  in {site['caller']}" if site['caller'] else ""))
     if direction == "out":
         unres = db.execute("SELECT c.name,c.recv,c.recv_name,c.line,c.dynamic FROM calls c WHERE c.caller_id=? AND c.id NOT IN "
                            "(SELECT call_id FROM edges)", (sid,)).fetchall()
@@ -2814,6 +2901,8 @@ def cmd_impact(a):
                 value=dict(format='codegraph-impact-file/1',target=a.target,results=[project.impact(sid,a.min_conf,a.depth,compact=True,limit=a.limit) for sid in roots])
             else:value=project.impact(resolve_one(project.db,a.target),a.min_conf,a.depth,compact=True,limit=a.limit)
             js_dynamic_hint(project.db, value, roots if a.file else [resolve_one(project.db, a.target)])
+            loose=unlinked_same_name(project.db, roots if a.file else [resolve_one(project.db, a.target)])
+            if loose:value['unlinked_same_name']=loose
             print(json.dumps(value,ensure_ascii=False,sort_keys=True))
         return
     db = connect(a.root)
@@ -2854,6 +2943,12 @@ def cmd_impact(a):
         print(f"+ {low_extra} direct low-confidence callers excluded (ambiguous name): see --min-conf low")
     if tests:
         print('affected tests: ' + ", ".join(sorted(tests)[:30]))
+    loose = unlinked_same_name(db, roots)
+    if loose:
+        print(f"unlinked: {loose['total']} call sites use the same name but the graph could not bind them (receiver not resolved); "
+              "some may reach this symbol and its tests:")
+        for site in loose['sites']:
+            print(f"  ? {site['file']}:{site['line']}" + (f" {site['receiver']}." if site['receiver'] else " ") + site['name'] + (f"  in {site['caller']}" if site['caller'] else ""))
     dyn = db.execute("SELECT COUNT(*) FROM calls WHERE dynamic=1").fetchone()[0]
     if dyn:
         print(f"note: {dyn} dynamic calls in the project are not in the graph: check with rg -n -w <name> before changing signatures.")
@@ -3016,7 +3111,7 @@ def word_counts(root, cache={}):
     word = re.compile(rb"[A-Za-z_$][\w$]*")
     for rel in files:
         parts = rel.split("/")
-        if any(x in SKIP_DIRS for x in parts[:-1]):
+        if skip_dir(parts[:-1]):
             continue
         ext = os.path.splitext(rel)[1]
         base = parts[-1]
@@ -3274,7 +3369,7 @@ def cmd_stats(a):
     import runpy
     shared=runpy.run_path(str(Path(__file__).with_name('evidence.py')))['metrics'](db)
     if getattr(a,'json',False):
-        print(json.dumps(dict(engine_version=VERSION,content_revision=dict(db.execute('SELECT k,v FROM meta')).get('content_revision'),metrics=shared),sort_keys=True));return
+        print(json.dumps(dict(engine_version=VERSION,content_revision=dict(db.execute('SELECT k,v FROM meta')).get('content_revision'),metrics=shared,coverage=unlinked_by_language(db),warnings=coverage_warnings(db)),sort_keys=True));return
     q = lambda s: db.execute(s).fetchone()[0]
     ncalls = q("SELECT COUNT(*) FROM calls WHERE name!=''")
     res = q("SELECT COUNT(DISTINCT call_id) FROM edges")
@@ -3288,6 +3383,11 @@ def cmd_stats(a):
         print(f"  edges {c}: {n}")
     print(f"resolved calls to project code: {res}/{ncalls} ({100 * res // max(ncalls, 1)}%) — the rest is "
           f"stdlib/vendor/external or ambiguous · dynamic: {q('SELECT COUNT(*) FROM calls WHERE dynamic=1')}")
+    for lang, row in sorted(unlinked_by_language(db).items()):
+        print(f"  {lang}: linked {row['linked']} · unlinked with a project name {row['unlinked_project_names']} "
+              f"({round(100 * row['linked_share'])}% linked)")
+    for line in coverage_warnings(db):
+        print(line)
 
 
 def export_data(db, a, node_ids=None, focus_id=None):

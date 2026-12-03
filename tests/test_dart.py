@@ -108,7 +108,9 @@ class Dart(unittest.TestCase):
                  'void patterned(){var (leaf,other)=(1,2);leaf();}\n')
         self.index()
         self.assertEqual(self.targets('plain'),{('a.dart','leaf')})
-        for owner in ('param','local','nested','catching','looping','closure','patterned'):
+        # The local function shadows the global one, and is itself a symbol.
+        self.assertEqual(self.targets('nested'),{('a.dart','nested.leaf')})
+        for owner in ('param','local','catching','looping','closure','patterned'):
             self.assertEqual(self.targets(owner),set(),owner)
 
     def test_prefix_shadowing_and_type_parameters(self):
@@ -132,10 +134,12 @@ class Dart(unittest.TestCase):
                  'dynamic extension(String value)=>value.save();\n')
         self.index()
         self.assertEqual(self.targets('good'),{('a.dart','Repo.save')})
-        for owner in ('wrong','variable','instance','Other.inside','extension'):
+        self.assertEqual(self.targets('instance'),{('a.dart','Repo.run')})
+        self.assertEqual(self.targets('Other.inside'),{('a.dart','Other.save')})
+        for owner in ('wrong','variable','extension'):
             self.assertEqual(self.targets(owner),set(),owner)
 
-    def test_part_conditional_deferred_missing_external_and_reexports_abstain(self):
+    def test_parts_and_reexports_resolve_while_conditional_deferred_missing_and_external_abstain(self):
         self.put('leaf.dart','int leaf()=>1;')
         sources={'parts':"part 'piece.dart'; int leaf()=>1; int useParts()=>leaf();",
             'piece':"part of 'parts.dart'; int usePiece()=>leaf();",
@@ -146,7 +150,27 @@ class Dart(unittest.TestCase):
             'barrel':"export 'leaf.dart';", 'usebarrel':"import 'barrel.dart'; int useBarrel()=>leaf();"}
         for name,source in sources.items():self.put(name+'.dart',source)
         self.index()
-        self.assertEqual(self.edges(),set())
+        self.assertEqual(self.edges(),{('parts.dart','useParts','parts.dart','leaf','high'),
+                                       ('piece.dart','usePiece','parts.dart','leaf','high'),
+                                       ('usebarrel.dart','useBarrel','leaf.dart','leaf','high')})
+
+    def test_missing_part_hidden_export_and_pattern_bindings_abstain(self):
+        self.put('leaf.dart','int leaf()=>1; int other()=>2;')
+        self.put('gen.dart',"part 'gen.g.dart'; import 'leaf.dart'; int useGen()=>leaf();")
+        self.put('barrel.dart',"export 'leaf.dart' hide leaf;")
+        self.put('use.dart',"import 'barrel.dart'; int useHidden()=>leaf(); int useOther()=>other();")
+        self.put('pattern.dart',"import 'leaf.dart'; class Ok { const Ok(); }\n"
+                 'int match(Object o) { switch (o) { case Ok(): return leaf(); } return 0; }\n'
+                 'int bound(Object o) { if (o case int leaf) return leaf; return other(); }\n'
+                 'List<int> nulls(int? v) => [?v, leaf()];\n')
+        self.index()
+        self.assertEqual(self.targets('useGen'),set())
+        self.assertEqual(self.targets('useHidden'),set())
+        self.assertEqual(self.targets('useOther'),{('leaf.dart','other')})
+        # `case Ok():` and `[?v]` are Dart 3 forms the grammar misreads locally: the rest of the file still resolves.
+        self.assertEqual(self.targets('match'),{('leaf.dart','leaf')})
+        self.assertEqual(self.targets('nulls'),{('leaf.dart','leaf')})
+        self.assertEqual(self.targets('bound'),{('leaf.dart','other')})
 
     def test_initializers_arrow_block_spans_and_function_value_references(self):
         self.put('a.dart','int leaf()=>1;\nfinal seed=leaf();\nvar ref=leaf;\n'
@@ -185,7 +209,7 @@ class Dart(unittest.TestCase):
         self.put('a.dart','class Repo{Repo.named(); const Repo.constant();} void named(){} '
                  'void make(){new Repo.named(); Repo.named();}')
         self.index()
-        self.assertEqual(self.targets('make'),set())
+        self.assertEqual(self.targets('make'),{('a.dart','Repo.named')})
         self.assertEqual(self.refs('make'),[])
         self.assertEqual(set(self.rows("SELECT qname FROM symbols WHERE kind='method'")),
                          {('Repo.named',),('Repo.constant',)})
@@ -202,7 +226,155 @@ class Dart(unittest.TestCase):
                              {('C.C','helper'),('C.C','body'),('D','helper')})
             self.assertEqual(self.rows('''SELECT s.qname,r.name FROM symbol_refs r
                    JOIN symbols s ON s.id=r.owner_id WHERE r.name='helper' '''),[('E.E','helper')])
-            self.assertEqual(self.edges(),set())
+            # Classes without supertypes outside the project see top-level functions with certainty.
+            self.assertEqual({(a,b,c) for _,a,_,b,c in self.edges()},
+                             {('C.C','helper','high'),('C.C','body','high'),('D','helper','high')})
+
+    def linked(self, owner):
+        return {(name,conf) for _,caller,_,name,conf in self.edges() if caller==owner}
+
+    def test_typed_receivers_fields_constructors_locals_and_widget(self):
+        self.put('lib/repo.dart','abstract class ProfileRepository { Future<void> saveProfile(int id); }\n'
+                 'class Base { void hello() {} }\n'
+                 'mixin Audit { void audit() {} }\n'
+                 'class DriftRepo extends Base with Audit implements ProfileRepository {\n'
+                 '  DriftRepo(); DriftRepo.memory();\n'
+                 '  Future<void> saveProfile(int id) async { audit(); hello(); }\n}\n')
+        self.put('lib/ctl.dart',"import 'repo.dart';\n"
+                 'class Controller {\n'
+                 '  final ProfileRepository repository;\n'
+                 '  late final _local = DriftRepo.memory();\n'
+                 '  Controller(this.repository);\n'
+                 '  void toggle() {}\n'
+                 '  Future<void> viaField() => repository.saveProfile(1);\n'
+                 '  Future<void> viaThis() => this.repository.saveProfile(2);\n'
+                 '  void viaLocal(DriftRepo given) { final made = DriftRepo(); given.hello(); made.audit(); _local.hello(); }\n'
+                 '  void own() { toggle(); this.toggle(); }\n'
+                 '}\n'
+                 'class Panel extends StatefulWidget { final Controller controller; const Panel({super.key, required this.controller}); }\n'
+                 'class _PanelState extends State<Panel> { void tap() { widget.controller.toggle(); setState(() {}); } }\n'
+                 'void setState(Function f) {}\n')
+        self.index()
+        # The declared type gives the abstract method (high); dispatch can reach the implementation (medium).
+        self.assertEqual(self.linked('Controller.viaField'),{('ProfileRepository.saveProfile','high'),('DriftRepo.saveProfile','medium')})
+        self.assertEqual(self.linked('Controller.viaThis'),self.linked('Controller.viaField'))
+        self.assertEqual(self.linked('Controller.viaLocal'),{('Base.hello','high'),('Audit.audit','high'),('DriftRepo.DriftRepo','high')})
+        self.assertEqual(self.linked('Controller.own'),{('Controller.toggle','high')})
+        self.assertEqual(self.linked('DriftRepo.saveProfile'),{('Audit.audit','high'),('Base.hello','high')})
+        self.assertEqual(self.linked('Controller'),{('DriftRepo.memory','high')})
+        # widget is State<Panel>.widget; setState may be inherited from State, so the top-level one is only medium.
+        self.assertEqual(self.linked('_PanelState.tap'),{('Controller.toggle','high'),('setState','medium')})
+
+    def test_untyped_dynamic_shadowed_and_external_receivers_abstain(self):
+        self.put('a.dart','class Repo { void run() {} }\n'
+                 'class Holder { final Repo repo = Repo(); List<Repo> all = [];\n'
+                 '  void shadow(dynamic repo) { repo.run(); }\n'
+                 '  void untyped() { var x = make(); x.run(); }\n'
+                 '  void listed() { all.first.run(); }\n'
+                 '  void twice(bool b) { if (b) { final Repo v = Repo(); v.run(); }\n'
+                 '    else { final v = 1; v.run(); } }\n'
+                 '}\n'
+                 'Repo make() => Repo();\n'
+                 'class Outside extends External { void go() { field.run(); run(); } }\n')
+        self.index()
+        for owner in ('Holder.shadow','Holder.listed','Outside.go'):
+            self.assertEqual(self.linked(owner),set(),owner)
+        # Each block keeps its own declaration of v: only the Repo one links.
+        self.assertEqual(self.linked('Holder.twice'),{('Repo','high'),('Repo.run','high')})
+        self.assertEqual(self.rows('''SELECT c.line FROM edges e JOIN calls c ON c.id=e.call_id JOIN symbols s ON s.id=e.callee_id
+                                      JOIN symbols o ON o.id=e.caller_id WHERE s.qname='Repo.run' AND o.qname='Holder.twice' '''),[(6,)])
+        # make() declares Repo as its return type: the untyped variable takes it.
+        self.assertEqual(self.linked('Holder.untyped'),{('make','high'),('Repo.run','high')})
+
+    def test_cascades_if_null_closure_parameters_and_loop_elements(self):
+        self.put('a.dart','class Log { void record(int e) {} void clear() {} }\n'
+                 'class Row { Row touch() => this; }\n'
+                 'void update(int n, Row Function(Row row) change) {}\n'
+                 'void use(Log? given, List<Row> rows) {\n'
+                 '  final log = Log()..record(1)..clear();\n'
+                 '  final other = given ?? Log();\n'
+                 '  other.record(2);\n'
+                 '  update(1, (row) => row.touch());\n'
+                 '  for (final r in rows) { r.touch(); }\n'
+                 '}\n')
+        self.index()
+        self.assertEqual(self.linked('use'),{('Log','high'),('Log.record','high'),('Log.clear','high'),('update','high'),('Row.touch','high')})
+        self.assertEqual(sorted(self.rows('''SELECT c.line FROM edges e JOIN calls c ON c.id=e.call_id JOIN symbols s ON s.id=e.callee_id
+                                             WHERE s.qname IN ('Row.touch','Log.record')''')),[(5,),(7,),(8,),(9,)])
+
+    def test_local_functions_are_symbols_with_their_own_calls(self):
+        self.put('a.dart','int leaf()=>1;\n'
+                 'class W { int build() { int paint(int p) => leaf(); int twice() { return paint(1) + paint(2); } return paint(0) + twice(); } }\n'
+                 'void shadow() { var paint = (int p) => 0; paint(1); }\n')
+        self.index()
+        self.assertEqual(self.linked('W.build'),{('W.build.paint','high'),('W.build.twice','high')})
+        self.assertEqual(self.linked('W.build.twice'),{('W.build.paint','high')})
+        self.assertEqual(self.linked('W.build.paint'),{('leaf','high')})
+        self.assertEqual(self.linked('shadow'),set())
+
+    def test_output_folder_names_inside_source_roots_are_indexed(self):
+        # lib/infrastructure/storage was silently skipped as if it were Laravel's storage folder.
+        self.put('lib/infrastructure/storage/dirs.dart','int dirs()=>1;')
+        self.put('lib/use.dart',"import 'infrastructure/storage/dirs.dart'; int use()=>dirs();")
+        self.put('storage/logs/x.dart','int x()=>1;')
+        self.put('build/gen.dart','int gen()=>1;')
+        self.index()
+        paths={p for (p,) in self.rows('SELECT path FROM files')}
+        self.assertIn('lib/infrastructure/storage/dirs.dart',paths)
+        self.assertFalse({'storage/logs/x.dart','build/gen.dart'} & paths)
+        self.assertEqual(self.targets('use'),{('lib/infrastructure/storage/dirs.dart','dirs')})
+        self.assertTrue(cg.skip_dir(['node_modules']) and cg.skip_dir(['lib','node_modules']))
+        self.assertFalse(cg.skip_dir(['src','main','java','com','acme','build']))
+
+    def test_local_function_in_another_block_does_not_hide_the_global_one(self):
+        # Found on Flutter's own tests by comparing with the Dart analyzer.
+        self.put('a.dart','int build() => 1;\n'
+                 'void main() {\n'
+                 '  group(() { build(); });\n'
+                 '  group(() { int build() => 2; build(); });\n'
+                 '}\n'
+                 'void group(Function f) {}\n')
+        self.index()
+        rows=set(self.rows('''SELECT c.line,s.qname FROM edges e JOIN calls c ON c.id=e.call_id JOIN symbols s ON s.id=e.callee_id
+                              WHERE c.name='build' '''))
+        self.assertEqual(rows,{(3,'build'),(4,'main.build')})
+
+    def test_unknown_mixin_stops_member_lookup(self):
+        # Found on Flutter: `extends Base with OutsideMixin` must not send super.x() to Base.
+        self.put('a.dart','class Base { void fill() {} }\n'
+                 'class Item extends Base with OutsideMixin { void fill() { super.fill(); } void other() { fill2(); } }\n'
+                 'void fill2() {}\n')
+        self.index()
+        self.assertEqual(self.linked('Item.fill'),set())
+        self.assertEqual(self.linked('Item.other'),{('fill2','medium')})
+
+    def test_return_types_typedef_records_aliases_and_loop_values(self):
+        self.put('a.dart','class Repo { void run() {} }\n'
+                 'class L { static L of(Object c) => L(); void hi() {} }\n'
+                 'typedef Ports = ({Repo repo, L? labels});\n'
+                 'typedef Same = Repo;\n'
+                 'List<int> items() => [];\n'
+                 'void use(Ports p, Same s) { final l = L.of(1); l.hi(); p.repo.run(); p.labels?.hi(); s.run();\n'
+                 '  for (final i in items()) {} }\n')
+        self.index()
+        self.assertEqual(self.linked('use'),{('L.of','high'),('L.hi','high'),('Repo.run','high'),('items','high')})
+
+    def test_unlinked_calls_are_reported_by_index_and_impact(self):
+        self.put('a.dart','class Repo { void save() {} }\n'
+                 + ''.join(f'void use{i}(dynamic r) {{ r.save(); }}\n' for i in range(25)))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cg.cmd_index(argparse.Namespace(root=str(self.root),full=False))
+        self.assertIn('warning: dart: 25 call sites use the name of a project function or method but are not linked',out.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cg.cmd_impact(argparse.Namespace(root=str(self.root),target='Repo.save',file=False,depth=2,min_conf='medium',limit=40,json=False))
+        self.assertIn('unlinked: 25 call sites use the same name',out.getvalue())
+        self.assertIn('? a.dart:2 r.save  in use0',out.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cg.cmd_impact(argparse.Namespace(root=str(self.root),target='Repo.save',file=False,depth=2,min_conf='medium',limit=40,json=True))
+        self.assertEqual(json.loads(out.getvalue())['unlinked_same_name']['total'],25)
 
     def test_partial_import_target_and_duplicate_declarations_do_not_guess(self):
         self.put('bad.dart','int leaf()=>1; class Broken {')
@@ -250,17 +422,19 @@ class Dart(unittest.TestCase):
                          if cg.get_parser_for('dart').parse(p.read_bytes()).root_node.has_error}
                 self.index()
                 self.assertEqual(set(json.loads(dict(self.rows('SELECT k,v FROM meta'))['partial_paths'])),partial)
-                eligible={'control.dart'}|{name+'.dart' for name in forms if name+'.dart' not in partial}
+                # `library;` is a parse error the grammar recovers exactly: that file is still read.
+                readable={name for name in forms if name+'.dart' not in partial or (name=='library' and include_forms)}
+                eligible={'control.dart'}|{name+'.dart' for name in readable}
                 expected={(path,'use',path,'leaf','high') for path in eligible}
                 expected|={(f'import_{name}.dart','imported',name+'.dart','leaf','high')
-                           for name in forms if name+'.dart' not in partial}
+                           for name in readable}
                 self.assertEqual(self.edges(),expected)
                 refs=set(self.rows('''SELECT f.path,s.qname,g.path,t.qname FROM symbol_refs r
                     JOIN symbols s ON s.id=r.owner_id JOIN symbols t ON t.id=r.target_id
                     JOIN files f ON f.id=s.file_id JOIN files g ON g.id=t.file_id'''))
                 expected_refs={(path,'ref',path,'leaf') for path in eligible}
                 expected_refs|={(f'import_{name}.dart','importedRef',name+'.dart','leaf')
-                                for name in forms if name+'.dart' not in partial}
+                                for name in readable}
                 self.assertEqual(refs,expected_refs)
                 before=facts()
                 self.index(full=True)

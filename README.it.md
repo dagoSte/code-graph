@@ -433,7 +433,7 @@ Ogni linguaggio ha un contratto scritto: cosa viene risolto e dove l’analisi s
 | JavaScript / TypeScript | Moduli ES e CommonJS, barrel, path di `tsconfig`, pacchetti workspace, componenti JSX | [LANGUAGES](docs/LANGUAGES.md) |
 | PHP | Namespace, import di funzioni e classi, callback, hook WordPress | [LANGUAGES](docs/LANGUAGES.md) |
 | Go | Chiamate fra package e import, ricevitori concreti espliciti; interfacce e varianti di build si astengono | [GO](docs/GO.md) |
-| Dart | Librerie, import relativi e `package:` locali, metodi statici; il dispatch d’istanza si astiene | [DART](docs/DART.md) |
+| Dart | Librerie, part, export, import `package:` locali; chiamate su oggetti tipati, costruttori, `widget` di Flutter, provider Riverpod; 98,6% delle chiamate di un’app, misurato con l’analizzatore Dart | [DART](docs/DART.md) |
 | Java | Sottoinsieme dichiarato static/private/final; overload e dispatch virtuale si astengono | [JAVA](docs/JAVA.md) |
 | Swift | Sottoinsieme private/static nel file; overload e import si astengono | [SWIFT](docs/SWIFT.md) |
 | SQLite SQL | Tabelle, viste e query con osservazioni di lettura/scrittura, separate dalle chiamate | [SQL](docs/SQL.md) |

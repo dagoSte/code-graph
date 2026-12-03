@@ -4,6 +4,27 @@ Recorded code-graph versions, newest first. Entries follow the repository's
 version changes and review records. Version 1.1.0 describes the original snapshot
 reviewed before the first commit; Git history starts with 1.1.1.
 
+**Unreleased — Dart calls on objects, measured against the Dart analyzer; limits said where they matter**
+
+- **Dart resolves calls on objects.** Typed fields, parameters and locals, constructor values,
+  declared return types (`Future<T>` after `await`), record typedefs, chains through fields,
+  getters and calls, cascades, `a ?? b`, for-in over `List`/`Iterable`/`Set`, closure
+  parameters from the callback type the callee declares, Flutter `State<W>.widget` and Riverpod
+  `ref.read`/`ref.watch` of `Provider<T>` and `NotifierProvider`. Members follow mixins and
+  project superclasses; overrides in project subtypes are medium edges. Libraries with `part`
+  files, `export` chains, local functions (now symbols) and unnamed `library;` are read; an
+  outside or `dart:` import no longer hides a project name. Measured with the Dart analyzer:
+  a Flutter app goes from 8.6% to 98.6% of its calls, the Flutter framework from 2.2% to 68.8%,
+  with no wrong high-confidence edge in either ([DART](docs/DART.md)). Index format 1.5.0:
+  existing indexes are rebuilt.
+- **Limits are reported where they matter.** `cg index` and `cg stats` print, per language,
+  how many call sites use the name of a project function but stay unlinked, and which Dart
+  files the parser cannot read. `impact` and `callers` (CLI, JSON and MCP) list the unlinked
+  call sites with the target's name, so "no callers" is not mistaken for a certainty.
+- **Source folders named `storage`, `cache`, `build`, `dist`, `coverage` or `env` are
+  indexed** when they sit inside `lib`, `src`, `Sources`, `pkg`, `internal` or `test(s)`
+  (for example `lib/infrastructure/storage`); at the project root they are still skipped.
+
 **1.9.0 — locate, readable answers, Django scale, a full guide and field fixes**
 
 - **Two maps.** The technical graph stays available; a separate functional map starts from

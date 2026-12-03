@@ -353,6 +353,10 @@ class ProjectData:
         measurement = dict(scope='impact_page_same_chains', baseline_chars=len(legacy_text),
                            baseline_bytes=len(legacy_text.encode()), estimator='unicode_characters/4', measured_tokens=None,
                            unique_snippets=len(pool.items), chain_occurrences=sum(len(item['chain']) for item in selected + selected_tests))
+        loose = self.cg.unlinked_same_name(self.db, [sid])
+        if loose:
+            result['unlinked_same_name'] = loose
+            result['limitations'].append(f"{loose['total']} call sites use the same name but are not linked: see unlinked_same_name.")
         result['measurement'] = measurement
         for _ in range(5):
             text = json.dumps(result, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
@@ -415,6 +419,10 @@ class ProjectData:
             node['pages'][direction] = page_info(total, offset, limit, self.meta['revision'], query)
             node['pages'][direction]['unit']='callsite'
             node['pages'][direction]['distinct_symbols']=self.db.execute(f'SELECT COUNT(DISTINCT e.{other})'+base,[sid]+allowed).fetchone()[0]
+            if direction == 'callers':
+                loose = self.cg.unlinked_same_name(self.db, [sid])
+                if loose:
+                    node['unlinked_same_name'] = loose
         if 'references' in fields:
             node['references'] = [dict(kind=row['kind'], file=row['path'], line=row['line'], source=self.excerpt(row['path'], row['line'], row['line'], 1))
                 for row in self.db.execute('SELECT r.kind,r.line,f.path FROM symbol_refs r JOIN files f ON f.id=r.file_id WHERE r.target_id=? ORDER BY f.path,r.line LIMIT 101', (sid,))]

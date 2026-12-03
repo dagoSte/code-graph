@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 import hashlib
 import importlib.util
 import json
+import re
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
@@ -115,6 +116,11 @@ def classify(rows, case):
         raise ValueError('Unknown edge confidence')
     sites = set(map(tuple,observation['sites']))
     locations = {(s[0],s[2],s[3],s[4]) for s in sites}
+    # Target protocols print from function bodies. An edge to a class itself (an instantiation with no declared
+    # constructor; a declared one is its own symbol, Class.Class) runs no body the native program can witness.
+    classes = {name for source in case['files'].values()
+               for name in re.findall(r'\bclass\s+([A-Za-z_]\w*)', source)} if case['protocol'].endswith('-targets') else set()
+    rows = [row for row in rows if not (row[5] in classes and row[3] == row[5] and (row[0],row[2],row[3],row[7]) not in locations)]
     found = sorted(tuple(row) for row in rows if row[6] != 'low'
                    and ((row[0],row[2],row[3],row[7]) in locations
                         or (row[7] in observation['relations'] and row[4] in observation['target_files'])))
