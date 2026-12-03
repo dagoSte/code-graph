@@ -18,7 +18,7 @@ No adapter claims complete language or cross-dialect semantics.
 | Dart | `language_dart.py` | Libraries with parts and exports, relative/local package imports with URI identity guards, calls on objects whose class the source states, overrides in project subtypes |
 | Kotlin | `language_kotlin.py` | Declarations (classes, objects, functions) for search, maps and [platform channels](CHANNELS.md); no call resolution |
 | Java | `language_java.py` | Package, import and module type binding; calls on typed receivers through the project hierarchy, overloads, generics, overrides as medium |
-| Swift | `language_swift.py` | File-local private functions/static methods, explicit SDK and overload abstentions |
+| Swift | `language_swift.py` | Module-wide types and extensions; calls on typed receivers, overloads by argument labels, protocol and override dispatch as medium |
 | SQL (SQLite subset) | `language_sql.py` | Source declarations and resource read/write observations, separate from call edges |
 
 Each module exports `EXTENSIONS` (suffix to indexed language), `DEFINITIONS` (AST node
@@ -66,7 +66,7 @@ reading a specification is not a substitute for checking an implementation.
 | Go, subset implemented | [Go specification](https://go.dev/ref/spec) and [coverage](GO.md) | Packages and concrete receivers; interface dispatch and promoted embedded methods abstain |
 | Dart, subset implemented | [Specification status](https://dart.dev/resources/language/spec) and [coverage](DART.md) | Libraries, imports, typed receivers, mixins and extensions; generic element types beyond `List`/`Iterable`/`Set` and dot shorthands abstain; the Dart 3 specification is still in progress |
 | Java, measured against javac | [Java SE 17 method invocation](https://docs.oracle.com/javase/specs/jls/se17/html/jls-15.html#jls-15.12) | [Coverage](JAVA.md): 99% of the calls javac binds in two projects, no wrong high edge; untyped lambda parameters and target-typed generics stay unlinked |
-| Swift, subset implemented | [The Swift Programming Language](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/) and [official extension reference source](https://github.com/swiftlang/swift-book/blob/main/TSPL.docc/LanguageGuide/Extensions.md) | [Coverage](SWIFT.md): distinct extension owners; bounded private/static binding excludes overloads, SDK collisions and member contexts |
+| Swift, measured against swiftc | [The Swift Programming Language](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/) and [official extension reference source](https://github.com/swiftlang/swift-book/blob/main/TSPL.docc/LanguageGuide/Extensions.md) | [Coverage](SWIFT.md): 80.9% of the calls swiftc binds in Alamofire, no wrong high edge; `$0` closures, `.member` shorthands and generic results stay unlinked |
 | SQL, SQLite resource subset | [SQLite syntax](https://www.sqlite.org/lang.html) and [CTEs](https://www.sqlite.org/lang_with.html) | [Coverage](SQL.md): source declarations, explicit FROM/DML resource candidates; no runtime binding or cross-file migration inference. Other dialects, including PostgreSQL, remain future work |
 
 The installed grammar pack contains parsers for Go, Dart, Java, Swift and SQL. That is

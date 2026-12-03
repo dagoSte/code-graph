@@ -1319,6 +1319,9 @@ class DartLibraries:
             if outside(first.removesuffix('()')) and not self.namespace(fid,first.removesuffix('()')) and first not in info.get('types',{}) \
                     and not any(entry['prefix']==first for entry in self.files[fid]['imports']):
                 return True   # Directory.fromUri(uri).create(): a chain from an outside type (generic calls do not encode)
+            # scheduler.scheduleCalls.clear(), repo.load().map(): the chain ends on a member the project declares
+            # with an outside type.
+            if self.outside_text(self.declared_text(fid,owner,parts,line)):return True
             if any(part.endswith('()') for part in parts):return False
             declared=info.get('types',{}).get(first)
             if declared is None and cls is not None and first not in info.get('blocked',[]):
@@ -1346,6 +1349,7 @@ class DartLibraries:
                 return not receiver_text and outside(callee) and not self.namespace(fid,callee)
             if value.startswith(('expr:','await:')):
                 chain=value.partition(':')[2].split('.')
+                if self.outside_text(self.declared_text(fid,owner,chain,line,value.startswith('await:'))):return True
                 head=chain[0].removesuffix('()')
                 if outside(head) and not self.namespace(fid,head) and not any(e['prefix']==head for e in self.files[fid]['imports']):return True
                 if len(chain)==1 and chain[0].endswith('()'):
@@ -1404,6 +1408,39 @@ class DartLibraries:
         """The member name is not in the project part of cls's hierarchy, and the rest of it is outside."""
         member,known=self.lookup(cls,name)
         return member is None and not known and self.outside_supertypes(cls)
+
+    SDK_TYPES = {'List','Iterable','Set','Map','Stream','Future','String','int','double','num','bool','Uint8List','DateTime',
+                 'Duration','Uri','RegExp','Match','StringBuffer','Completer','StreamController','StreamSubscription',
+                 'Directory','File','Random','Timer','Stopwatch','BigInt','Symbol','Type','Function','Record','Pattern'}
+
+    def declared_text(self,fid,owner,parts,line=None,awaited=False):
+        """The type a project declaration gives the last segment of a chain (`scheduler.scheduleCalls`, `repo.load()`):
+        its declared text, or '' when a segment cannot be followed."""
+        if not parts:return ''
+        last=parts[-1];name=last.removesuffix('()')
+        if len(parts)==1:
+            if not last.endswith('()'):return ''
+            found=self.local_function(owner,name,line) or [(sid,c) for sid,c in self.top_level(fid,name)]
+            members=[sid for sid,_ in found] if found else []
+        else:
+            kind,current=self.chain_type(fid,owner,parts[:-1],False,line)
+            if current is None:return ''
+            member,_=self.lookup(current,name)
+            members=[member] if member is not None else []
+        if len(members)!=1:return ''
+        fact=self.facts[members[0]]
+        if fact.get('role') not in ('method','function','getter','other'):return ''
+        if last.endswith('()')!=(fact['role'] in ('method','function')):return ''
+        return (fact.get('awaits') if awaited and last.endswith('()') else fact.get('type')) or ''
+
+    def outside_text(self,text):
+        """A declared type text no project library declares: an SDK or package type (List<Offer>, Stream<int>)."""
+        if not text or ':' in text and not text.startswith('list:'):return False
+        if text.startswith('list:'):return True
+        base=text.split('<')[0].rstrip('?').strip().split('.')[-1]
+        names=self.memo['project_types']
+        if base in self.SDK_TYPES:return True
+        return len(base)>2 and base[:1].isupper() and not base.isupper() and base not in names and base not in ('Object','dynamic')
 
     def enclosing_local(self,owner,name):
         """The function enclosing owner (a local function's parents) that declares name, or None."""

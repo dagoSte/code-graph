@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.6.3"
+INDEX_VERSION = "1.6.4"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -2605,7 +2605,10 @@ def resolve(db):
         targets, conf = [], None
         if langs[fid] == 'sql':continue
         if langs[fid] == 'swift':
-            out.extend((caller,target,cid,'high') for target in swift.targets(fid,caller,name,rname))
+            found = swift.call_targets(fid, caller, name, recv, call_line)
+            out.extend((caller, target, cid, conf) for target, conf in found)
+            if not found and swift.external(fid, caller, name, recv, call_line):
+                external_calls.append((cid,))
             continue
         if langs[fid] in ('java', 'dart'):
             found = (java.call_targets(fid, caller, name, recv, rname, call_line) if langs[fid] == 'java'
@@ -2749,7 +2752,7 @@ def resolve(db):
         targets = []
         if langs[fid] == 'sql':continue
         elif langs[fid] == 'swift':
-            targets = swift.targets(fid,owner,name,receiver)
+            targets = swift.targets(fid, owner, name, receiver, ref_line)
         elif langs[fid] == 'java':
             targets = java.targets(fid, owner, name, receiver, ref_line)
         elif langs[fid] == 'dart':

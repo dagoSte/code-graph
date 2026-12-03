@@ -81,7 +81,9 @@ network access or project execution.
   Riverpod's `ref` in a provider body (`ref.watch`), a lowercase name only an outside import
   declares (`sqlite3.open`), and chains of getters from a value of a non-generic outside
   type or from an outside type name (`theme.textTheme.labelSmall`,
-  `Directory.fromUri(uri).create()`). Other chains can return to project types
+  `Directory.fromUri(uri).create()`), and chains or initializers that end on a project member
+  declared with an outside type (`scheduler.scheduleCalls.clear()` on a `List` field,
+  `final rows = await repo.load()` declared `Future<List<Row>>`). Other chains can return to project types
   (`list.first`, `read<T>()`) and are not marked. An unread supertype that is a project
   type (also one declared in a file the parser cannot read) keeps the call a gap.
   `cg stats` reports these calls apart. Measured with the analyzer: in the app below none

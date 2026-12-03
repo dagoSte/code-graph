@@ -15,13 +15,21 @@ reviewed before the first commit; Git history starts with 1.1.1.
   module; a type found only in another module gives medium edges. Measured with `javac` on
   Apache Commons Lang and jsoup: from 2.4% and 3.0% of the calls to 99.0% and 99.1%, with no
   wrong high-confidence edge ([JAVA](docs/JAVA.md)).
+- **Swift resolves calls on objects.** The files of a module see each other's types; members come
+  from the type, its extensions (also `extension A.B` and through a `typealias`), superclasses and
+  protocol extensions, and from project extensions of outside types (`extension String`). Receivers
+  are typed from parameters, locals, `if let`/`guard let`, `for in`, properties, return types, casts
+  and `self`/`super`; overloads are chosen by argument labels, defaults, variadics and trailing
+  closures. Files with `@unchecked`, `any`, `nonisolated(unsafe)`, `.success(())`, typed throws or
+  `#if` inside a type are read (they were excluded, and so was every file with an `import`). Against
+  `swiftc`: Alamofire from 0% to 80.9% of the calls, no wrong high-confidence edge ([SWIFT](docs/SWIFT.md)).
 - **Overridden methods are medium, in Java and Dart.** When project subtypes override the
   method a call binds, the object decides at run time: the declared method and every override
   are medium edges. `high` now means the one definition the call can reach.
 - **Calls on outside types are counted apart.** A Java or Dart call on a `List`, a
   `BuildContext`, a `String` or another type the project does not declare is recorded as
   external; `cg stats` (`external_receivers`) and the index warning no longer count it as a
-  gap. Index format 1.6.3: existing indexes are rebuilt.
+  gap. Index format 1.6.4: existing indexes are rebuilt.
 - **Dart files with dot shorthands and null-aware elements are read.** `.circular(8)`,
   `const .all(8)`, `return .idle` (Dart 3.10) and `[?a, ?b]` (Dart 3.8) are hidden from the
   pinned grammar with every byte in place, so the rest of the file resolves; the shorthand
@@ -33,7 +41,9 @@ reviewed before the first commit; Git history starts with 1.1.1.
   from an outside value (`theme.textTheme.labelSmall`) and chains from an outside type
   (`Directory.fromUri(uri).create()`) are external; a supertype the analysis cannot read but
   the project declares keeps the call a gap. A local function now reads the types of the
-  function around it. Files a tool generates (`*.g.dart`, protobuf, `GENERATED CODE` headers,
+  function around it. A chain that ends on a project member declared with an outside type
+  (`scheduler.scheduleCalls.clear()` on a `List` field, `final rows = await repo.load()` returning
+  `Future<List<T>>`) is external too. Files a tool generates (`*.g.dart`, protobuf, `GENERATED CODE` headers,
   any language) are marked: `cg stats` shows their unlinked calls apart. In the measured app
   the linked share of calls with a project name reaches 94%, and none of the 4,005 calls marked
   external reaches project code.

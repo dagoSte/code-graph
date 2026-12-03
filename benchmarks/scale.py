@@ -62,7 +62,7 @@ def generate(root, target_lines):
         text = generated_file(suffix, unit, functions)
         path.write_text(text)
         lines += text.count('\n')
-        expected['definitions'] += functions * (3 if suffix == '.sql' else 2 if suffix == '.swift' else 1) + (suffix == '.java')
+        expected['definitions'] += functions * (3 if suffix == '.sql' else 1) + (suffix == '.java')
         expected['calls'] += 0 if suffix == '.sql' else functions - 1
         expected['resolved_calls'] += 0 if suffix == '.sql' else functions - 1
         unit += 1

@@ -1,89 +1,67 @@
-# Swift adapter: first supported analysis subset
+# Swift adapter: calls resolved from declared types and argument labels
 
-Development contract, base `ab662f6`. Target: the bounded Swift language mode 5
-subset below, tested with local Apple Swift 6.4.2 and its macOS SDK. This is not
-certification of the Swift 5.0 compiler or the full Swift language. Indexing needs
-no Swift/Xcode installation and never executes a package manifest, compiler or project.
+Indexing needs no Swift or Xcode installation and never runs a package manifest, a compiler
+or project code. Facts come from the pinned tree-sitter grammar; calls are resolved from the
+declarations the module writes down.
 
-## Source evidence
+## Extraction
 
-- Index `.swift` declarations: functions, nominal types, protocols, properties,
-  initializers/deinitializers and subscripts, with complete source spans. Extensions
-  have distinct source owners, preserving their origin rather than merging into a type.
-- Record callsites separately from function-value references, including labels-only
-  selections such as `leaf(_:)`. Indirect/returned function calls remain unresolved;
-  a reference is not an immediate invocation. Keep argument references inside chains.
-- Properties/default arguments and executable top-level statements retain their
-  actual source positions. Initializers use the file-module/type owner; closures
-  remain lexical containment, not proof of execution. Member contexts abstain.
-- The pinned parser represents some postfix calls over infix expressions with a
-  binary-expression head. Normalize only its unparenthesized right operand for call
-  lookup; grouped expressions and unknown receiver chains do not become bare names.
-  SwiftPM `.build` output is excluded with existing build/cache directories.
+- Index `.swift` declarations: functions, types (class, struct, enum, actor, protocol),
+  extensions (their own owners, `<extension Name@line>`), initializers, subscripts,
+  properties and type aliases, with full spans. Calls keep their argument labels and trailing
+  closures, and sit on the line and column of the called name.
+- A function used as a value (`let f = leaf`, `apply(leaf)`, `leaf(_:)`) is a reference, not a call.
+- **Newer syntax the grammar lacks** is hidden from it with every byte in place, only when that
+  makes the whole file readable: `@unchecked`, `any` / `some`, `nonisolated(unsafe)`, `()` as a
+  value (`.success(())`), `consuming` / `borrowing` / `sending`, typed `throws(E)`, and the
+  `#if`/`#elseif`/`#else`/`#endif`/`#error` lines, which it rejects inside a type: the branches of
+  a condition are then all read. A file still unreadable is excluded and named by `cg index`.
 
-## Binding boundary
+## Resolution
 
-- Resolve unique same-file private/fileprivate global functions with a body.
-  Internal/public globals and cross-file/module binding remain unresolved.
-  Private/fileprivate does not close overload lookup: count all indexed top-level
-  declarations with the same base name, including non-private and excluded files,
-  before eligibility filtering. Adding/removing a blocker re-resolves calls AND refs.
-  Do not infer a Swift module from directories or evaluate Package.swift/Xcode targets.
-- Resolve directly declared `static` functions on same-file private/fileprivate
-  nominal types. Instance/class-func/protocol/inheritance/generic/extension dispatch
-  and constructor targets abstain. Matching extensions, any overload, an enum case or a property
-  sharing the member name block the target. Explicit private members are not promoted
-  to file-private. All member callers, including initializer/property bodies, abstain.
-- Implicit SDK overloads matter even without imports. A pinned inert set of 450
-  top-level public/SPI names from SDK symbol graphs (Swift, _Concurrency,
-  _StringProcessing), extracted in language mode 5, prevents false singleton globals
-  and type qualifiers, including `abs`, `Task` and
-  `withUnsafeCurrentTask`. It supplies no SDK targets or type inference. Provenance,
-  compiler/SDK version and graph hashes are retained in the author evidence; these
-  guards do not establish completeness for different SDKs, modes or platforms.
-- Locals, parameters, patterns, type aliases and generic parameters block callable
-  or type-like interpretations. Whole-scope shadowing can omit valid bindings.
-  Closure-bearing, generic, local-function/type and complex-pattern scopes abstain.
-  Any indexed type alias blocks nominal static resolution: an extension through an
-  alias may introduce overloads on the original type. No alias/extension type checker
-  is inferred; bare private functions retain their other binding guards.
-  Unknown receivers never fall through to a same-name private global.
-- Files with explicit imports/directives, attributes, macros, `dynamic` or parser
-  errors are searchable but do not resolve. Parser errors/attributes/macros/dynamic
-  in any indexed Swift file make the project namespace unknown and disable Swift
-  resolution: names may be missing or synthesized. Ordinary import-only files still
-  contribute their declared global names as overload blockers. Ignored/build outputs
-  are outside the analyzed source set; this remains bounded static evidence.
-- Overloads are grouped by base name, including argument labels, defaults and
-  generics. No arity/type/label overload selection or SDK/compiler diagnostics.
+- **Module.** Files of one SwiftPM target (`Sources/<Target>`, `Tests/<Target>`) or of one top-level
+  folder (an Xcode target such as `ios/Runner`) form a module: their internal declarations see
+  each other without imports. A type the module declares shadows a standard-library type of the
+  same name. `private` and `fileprivate` globals are visible only in their file.
+- **Values.** Receivers are typed from parameters, locals (`let x: T`, `let x = T(...)`,
+  `let x = f()` with a declared return type), `if let` / `guard let`, `for x in xs` over an array,
+  closure parameters with a written type, properties (stored or computed, in the type and its
+  extensions, inherited from project superclasses), `self`, `super`, `Self`, static members, casts
+  (`as? T`) and singletons of outside types (`NotificationCenter.default`). A closure parameter, a
+  local or a tuple binding with the name of a function hides it (`{ leaf in leaf() }`).
+- **Members.** A type's members are its own, its extensions' (also `extension A.B` and extensions
+  through a `typealias`), its superclasses', and its protocols' default implementations. Members the
+  project adds to an outside type (`extension String`, `extension Error`) are found on values of that
+  type; there they are certain only when every parameter is passed, since the type's own overloads
+  win over one that needs default values.
+- **Overloads** are chosen by argument labels, default values, variadic parameters and trailing
+  closures. Labels that fit several declarations (`pick(_ n: Int)` and `pick(_ s: String)`) give a
+  medium edge to each. An enum case or property with the called name makes the call medium too.
+- **Dispatch.** A call through a protocol, or on a class whose subclasses override the method, gives
+  medium edges to the declaration and every implementation; a struct, enum, `final` member or
+  `static` method has one target, high.
+- **Initializers.** `Repo(...)` and `Repo.init(...)` link to the matching `init`; a type without one
+  links to the type itself (memberwise or default initializer).
+- **Gaps and outside calls.** A call on a value of an outside type is recorded as external.
+  `$0` closure parameters, `.member` shorthands (their type comes from the context), key paths,
+  operators and generic inference stay unlinked; a standard-library function name (`abs`, `min`,
+  `print`) called without a receiver is not linked. An unreadable file of the module makes global
+  function calls medium: it may declare an overload.
 
-Calls/references have exclusive Swift dispatch. Existing observations, IDs, atomic
-indexing/rollback, source hashes, engine fingerprint, FTS, source windows, impact and
-readonly CLI/MCP interfaces are reused. The guard set is embedded in the fingerprinted
-adapter: no SDK lookup at index time. No database migration or dependency is added.
-XCTest discovery is not inferred from names.
+## Measured against the Swift compiler (3 December 2026)
 
-## Verification
+`swiftc -dump-ast` (Apple Swift 6.4.2, macOS SDK) type-checked Alamofire's 41 source files; every
+applied reference to a function, method or initializer declared in the module was compared with
+code-graph's edge at the same line and called name.
 
-Require positive and negative file visibility, SDK/cross-file overload blockers,
-nominal/static/extension boundaries, shadowing, references versus invocation,
-top-level/default/property ownership, complete spans and cache/rollback/readonly
-checks. Preserve the 649-test baseline and 79 previous fixture projects. New Swift
-coverage is measured separately from the baseline with no Swift adapter.
+| Project | Calls the compiler binds to the module | Found, engine 1.9.0 | Found, this engine | Found with high confidence | Wrong high edges |
+|---|---:|---:|---:|---:|---:|
+| Alamofire (Source/, 41 files) | 1,223 | 0% | 80.9% | 56.2% | 0 of 687 |
 
-Native probes compile only inspected synthetic sources in language mode 5, using
-explicit compiler/SDK, isolated cache/output and sanitized driver/include/link/loader
-environment. No SwiftPM/Xcode build, user macro/plugin or SDK source execution.
-Recorded cases require no native toolchain. The SDK Observation interface is a
-separate bounded source case: newer syntax is partial for this parser, reported as
-such, with zero resolved targets; it is not a real application execution test.
-
-```sh
-.venv/bin/python -I tools/oracle_matrix.py --language swift --rerun --swiftc /path/to/swiftc --swift-sdk /path/to/sdk --output /tmp/swift-oracle.json
-```
-
-References checked 11 November 2026: official TSPL sources for
-[access control](https://raw.githubusercontent.com/swiftlang/swift-book/main/TSPL.docc/LanguageGuide/AccessControl.md),
-[methods](https://raw.githubusercontent.com/swiftlang/swift-book/main/TSPL.docc/LanguageGuide/Methods.md),
-[extensions](https://raw.githubusercontent.com/swiftlang/swift-book/main/TSPL.docc/LanguageGuide/Extensions.md).
-Local compiler counterexamples, not a newer book's wording, establish the tested bindings.
+No edge, high or medium, lands on a call the compiler binds outside the module. What is missed is
+mostly `$0` closure parameters, `.member` shorthands and members reached through generic results.
+The comparison found these rules before release, each now a test: the grammar reads
+`a.b() + c.d()` as `(a.b() + c).d()`, so the receiver is the right operand; a closure parameter is in
+scope from its own column (`state.write { state in ... }`); a parameter typed with a function alias
+(`@escaping Validation`) takes a trailing closure; an extension's member does not beat the outside
+type's own overload (`self.init()` in `extension OperationQueue`).
