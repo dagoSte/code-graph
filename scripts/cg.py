@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.6.2"
+INDEX_VERSION = "1.6.3"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -2027,6 +2027,14 @@ _HTTP_MODULE = {}
 
 
 _CHANNEL_MODULE = {}
+_ROUTES_MODULE = {}
+
+
+def routes_module():
+    if not _ROUTES_MODULE:
+        _ROUTES_MODULE.update(runpy.run_path(str(Path(__file__).with_name('flutter_routes.py'))))
+    return _ROUTES_MODULE
+
 
 
 def channel_module():
@@ -2154,7 +2162,8 @@ def cmd_index(a):
         db.executemany("INSERT INTO observations(file_id,owner_id,kind,callee,line,value,value_kind) VALUES(?,?,?,?,?,?,?)",
                        [(fid, ids[o["owner"]], o["kind"], o["callee"], o["line"], o["value"], o["value_kind"])
                         for o in http_module()['extract'](rel, lang, src.decode('utf-8', 'replace'), ex.syms)
-                        + channel_module()['extract'](rel, lang, src.decode('utf-8', 'replace'), ex.syms)])
+                        + channel_module()['extract'](rel, lang, src.decode('utf-8', 'replace'), ex.syms)
+                        + routes_module()['extract'](rel, lang, src.decode('utf-8', 'replace'), ex.syms)])
         if lang == 'php':
             # Internal provenance is deleted with its file; IDs bind it to the exact fact, not a line guess.
             for table, value_kind, facts in (('symbol_refs','reference_id',ex.references),('calls','call_id',ex.calls)):
@@ -2734,6 +2743,7 @@ def resolve(db):
     # HTTP request -> route handler: the only edges allowed across languages (method + path evidence, at most medium).
     http_edges = http_module()['link'](db)
     channel_module()['link'](db)
+    routes_module()['link'](db)
     db.execute("UPDATE symbol_refs SET target_id=NULL")
     for reference_id, fid, owner, name, receiver, ref_kind, ref_line in db.execute("SELECT id,file_id,owner_id,name,receiver,kind,line FROM symbol_refs").fetchall():
         targets = []
@@ -3344,6 +3354,11 @@ def cmd_routes(a):
         channels['calls'] = [c for c in channels['calls'] if not c['handlers']]
     if channels['calls'] or channels['handlers_without_dart_call']:
         result['platform_channels'] = channels
+    screens = routes_module()['report'](db)
+    if a.unlinked:
+        screens['routes'] = [r for r in screens['routes'] if not r['screens'] or any(not o['linked'] for o in r['opened_by'])]
+    if screens['routes']:
+        result['flutter_routes'] = screens['routes']
     if a.json:
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return
@@ -3381,6 +3396,15 @@ def cmd_routes(a):
                 where_ = handler['handler']
                 print(f"    {handler['channel']} {handler['method']:24} {where_['file']}:{handler['line']}" if where_ else f"    {handler['channel']} {handler['method']}")
         print("-- Matched by channel and method name, not by a resolved call (medium). A name built at run time is not followed.")
+    if screens['routes']:
+        print(f"flutter routes ({len(screens['routes'])}):")
+        for route in screens['routes'][:a.limit]:
+            opened = route['opened_by']
+            print(f"  {route['route']:28} -> {', '.join(route['screens']) or 'no screen registered'} · opened from {len(opened)} place(s)")
+            for site in opened[:5]:
+                caller = site['caller']
+                print(f"      {caller['symbol'] if caller else '(module)'} {caller['file'] if caller else ''}:{site['line']}")
+        print("-- Matched by route name (a literal or a Class.routeName constant), not by a resolved call (medium).")
 
 
 def cmd_check(a):

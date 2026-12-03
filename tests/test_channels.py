@@ -120,5 +120,56 @@ class Channels(unittest.TestCase):
         self.assertEqual(self.rows("SELECT count(*) FROM calls c JOIN files f ON f.id=c.file_id WHERE f.lang='kotlin'"), [(0,)])
 
 
+ROUTES_APP = """import 'package:flutter/material.dart';
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+  static const routeName = '/';
+  void open(BuildContext context, String route) => Navigator.of(context).pushNamed<void>(route);
+  Widget build(BuildContext context) => TextButton(onPressed: () => open(context, FormScreen.routeName), child: Text(Panel.panelRoute));
+}
+class FormScreen extends StatelessWidget {
+  const FormScreen({super.key});
+  static const routeName = '/form';
+  Widget build(BuildContext context) => TextButton(onPressed: () => Navigator.pushNamed(context, '/about'), child: const Text('x'));
+}
+class AboutScreen extends StatelessWidget { Widget build(BuildContext context) => const Text('a'); }
+class Panel { static const panelRoute = '/panel'; }
+Widget panel(BuildContext c) => const Text('p');
+class App extends StatelessWidget {
+  final bool on = true;
+  Widget build(BuildContext context) => MaterialApp(routes: {
+    HomeScreen.routeName: (_) => const HomeScreen(),
+    if (on) ...{
+      FormScreen.routeName: (_) => const FormScreen(),
+      '/about': (context) => MaterialPageRoute(builder: (_) => AboutScreen()).builder(context),
+      Panel.panelRoute: (c) => panel(c),
+    },
+  });
+}
+"""
+
+
+class Routes(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix='cg-routes-'); self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        target = self.root/'lib/app.dart'; target.parent.mkdir(parents=True); target.write_text(ROUTES_APP)
+        with contextlib.redirect_stdout(io.StringIO()):
+            cg.cmd_index(argparse.Namespace(root=str(self.root), full=False))
+
+    def test_opening_a_route_reaches_the_screen_registered_for_it(self):
+        with contextlib.closing(sqlite3.connect(self.root/'.code-graph/graph.db')) as db:
+            edges = set(db.execute("""SELECT a.qname,b.qname,e.conf FROM edges e JOIN symbols a ON a.id=e.caller_id
+                JOIN symbols b ON b.id=e.callee_id WHERE b.qname IN ('FormScreen.FormScreen','AboutScreen','Panel','HomeScreen.HomeScreen')"""))
+        self.assertIn(('HomeScreen.build', 'FormScreen.FormScreen', 'medium'), edges)
+        self.assertIn(('FormScreen.build', 'AboutScreen', 'medium'), edges)
+        self.assertIn(('HomeScreen.build', 'Panel', 'medium'), edges)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cg.cmd_routes(argparse.Namespace(root=str(self.root), unlinked=False, json=True, limit=50))
+        routes = {r['route']: r['screens'] for r in json.loads(out.getvalue())['flutter_routes']}
+        self.assertEqual(routes, {'/': ['HomeScreen'], '/form': ['FormScreen'], '/about': ['AboutScreen'], '/panel': ['Panel']})
+
+
 if __name__ == '__main__':
     unittest.main()

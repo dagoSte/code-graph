@@ -377,7 +377,7 @@ Every command takes `--root <project>` **before** the command name. Run `index` 
 | `verify <sym> --plan` | Readable test plan with per-test and aggregate argv; `--json` keeps structured evidence. A proposal: nothing is run. |
 | `review [--base REF] [--staged]` | Readable baseline, findings and test summary; `--json` keeps the full structured diff analysis. |
 | `check` / `dead [--all]` | Candidates: arity, missing methods, duplicates, cycles, security (hardcoded keys, secrets named for the browser, unverified Stripe webhooks); symbols without known callers. |
-| `routes [--unlinked]` | HTTP routes (Express/Hono, Next.js, Flask, FastAPI, Django, Laravel, Go, Spring) and the requests that reach them (`fetch`, axios, `requests`/`httpx`, Go `net/http`, Dart `http`/dio); each match becomes a graph edge, so `impact` on a handler shows the frontend code that calls it. Also Flutter platform channels: a Dart `invokeMethod('m')` and the Swift, Kotlin or Java handler of `m` on the same channel ([CHANNELS](docs/CHANNELS.md)). |
+| `routes [--unlinked]` | HTTP routes (Express/Hono, Next.js, Flask, FastAPI, Django, Laravel, Go, Spring) and the requests that reach them (`fetch`, axios, `requests`/`httpx`, Go `net/http`, Dart `http`/dio); each match becomes a graph edge, so `impact` on a handler shows the frontend code that calls it. Also Flutter platform channels (a Dart `invokeMethod('m')` and the Swift, Kotlin or Java handler of `m` on the same channel) and Flutter named routes (who opens `/x` and the screen registered for it) ([CHANNELS](docs/CHANNELS.md)). |
 | `architecture` / `stats` | Resource observations kept apart from calls; index coverage. |
 | `export [--symbol <sym>] [--depth 2]` | A self-contained offline HTML graph (no server, network or CDN). |
 | `explore` / `mcp` | The dashboard; the MCP server on stdio. |
@@ -452,6 +452,7 @@ were compared with what the compiler itself binds, call by call, on real project
 | Dart | the Flutter framework, 2,900 files | 76.3% | 72.5% | 0 of 154,528 | generic inference, dot shorthands (`.circular(8)`: the type comes from the context), 17 files the parser cannot read |
 | Python, JS/TS, PHP, Go, Swift | not yet compared with a compiler | — | — | — | see each contract; `cg stats` counts the unlinked calls |
 | Dart ↔ Swift/Kotlin/Java | Flutter platform channels, matched by channel and method name | every literal `invokeMethod` with a handler | — (medium) | — | a channel or method name built at run time |
+| Dart navigation | Flutter named routes (`pushNamed`, `routes:`, `GoRoute`) | every literal route or route constant with a registered screen | — (medium) | — | a route name built at run time |
 
 How to read an edge:
 
@@ -479,6 +480,18 @@ scripts/cg selftest
 
 <a id="news"></a>
 ## What's new
+
+**Next version (on main) — calls on objects measured against the compilers, Flutter across languages**
+
+- **Java resolves calls on objects.** Typed receivers, inheritance, overloads with Java's three phases, generics; tests reach main code. Against `javac`: Apache Commons Lang 2.4% → 99.0% of the calls, jsoup 3.0% → 99.1%, no wrong high-confidence edge ([JAVA](docs/JAVA.md)).
+- **Dart resolves calls on objects.** Typed fields, parameters and locals, constructors, return types, chains, Flutter `widget`, Riverpod `ref.read`/`watch`, mixins, parts and exports. Against the Dart analyzer: a Flutter app 8.6% → 98.7%, the Flutter framework 2.2% → 76.3%, no wrong high-confidence edge ([DART](docs/DART.md)).
+- **Newer Dart syntax is read.** Dot shorthands (`.circular(8)`, Dart 3.10), null-aware elements (`[?a]`, Dart 3.8) and `x.m<T>(a)`, which the grammar misreads: in the Flutter framework the unreadable files go from 480 to 17.
+- **Limits are stated.** `cg index` and `cg stats` count, per language, the calls with a project name that stay unlinked; `impact` and `callers` list them. Calls on outside types (`List`, `BuildContext`, Riverpod `ref`) and in generated files (`*.g.dart`) are counted apart, so what is left are real gaps: 94% of the app's calls with a project name are linked.
+- **`high` means one possible target.** A method overridden in the project gives medium edges to the declared method and every override, in Java and Dart.
+- **Flutter platform channels.** `invokeMethod('m')` on a `MethodChannel` links to the Swift, Kotlin or Java code that answers `m`; Kotlin files are indexed for declarations ([CHANNELS](docs/CHANNELS.md)).
+- **Flutter named routes.** `pushNamed(Screen.routeName)`, `Navigator.pushNamed(context, '/x')` or a helper fed a route constant link to the screen registered in `routes:` or a `GoRoute`, so `impact` on a screen shows who opens it.
+- **Folders named `storage`, `cache`, `build`** inside `lib/` or `src/` are indexed (they were skipped at any depth).
+- The [table above](#languages) shows what each language links, measured where a compiler was available.
 
 **1.9.0 — locate, tests to run, Django scale and measured localization**
 

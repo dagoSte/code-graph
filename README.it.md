@@ -377,7 +377,7 @@ Ogni comando prende `--root <progetto>` **prima** del nome del comando. Esegui `
 | `verify <sym> --plan` | Piano test leggibile con argv per test e aggregato; `--json` conserva le evidenze strutturate. Una proposta: nulla viene eseguito. |
 | `review [--base REF] [--staged]` | Riepilogo leggibile di baseline, rilievi e test; `--json` conserva l’analisi strutturata del diff. |
 | `check` / `dead [--all]` | Candidati: arità, metodi mancanti, duplicati, cicli, sicurezza (chiavi scritte nel codice, segreti destinati al browser, webhook Stripe non verificati); simboli senza chiamanti noti. |
-| `routes [--unlinked]` | Route HTTP (Express/Hono, Next.js, Flask, FastAPI, Django, Laravel, Go, Spring) e le richieste che le raggiungono (`fetch`, axios, `requests`/`httpx`, Go `net/http`, Dart `http`/dio); ogni abbinamento diventa un arco del grafo, così `impact` su un handler mostra il codice frontend che lo chiama. Anche i canali di piattaforma Flutter: un `invokeMethod('m')` Dart e il gestore Swift, Kotlin o Java di `m` sullo stesso canale ([CHANNELS](docs/CHANNELS.md)). |
+| `routes [--unlinked]` | Route HTTP (Express/Hono, Next.js, Flask, FastAPI, Django, Laravel, Go, Spring) e le richieste che le raggiungono (`fetch`, axios, `requests`/`httpx`, Go `net/http`, Dart `http`/dio); ogni abbinamento diventa un arco del grafo, così `impact` su un handler mostra il codice frontend che lo chiama. Anche i canali di piattaforma Flutter (un `invokeMethod('m')` Dart e il gestore Swift, Kotlin o Java di `m` sullo stesso canale) e le route con nome di Flutter (chi apre `/x` e la schermata registrata) ([CHANNELS](docs/CHANNELS.md)). |
 | `architecture` / `stats` | Osservazioni sulle risorse separate dalle chiamate; copertura dell’indice. |
 | `export [--symbol <sym>] [--depth 2]` | Un grafo HTML offline autonomo (nessun server, rete o CDN). |
 | `explore` / `mcp` | La dashboard; il server MCP su stdio. |
@@ -452,6 +452,7 @@ sono stati confrontati, chiamata per chiamata e su progetti reali, con ciò che 
 | Dart | il framework Flutter, 2.900 file | 76,3% | 72,5% | 0 su 154.528 | inferenza dei generici, scorciatoie col punto (`.circular(8)`: il tipo viene dal contesto), 17 file che il parser non legge |
 | Python, JS/TS, PHP, Go, Swift | non ancora confrontati con un compilatore | — | — | — | vedi i contratti; `cg stats` conta le chiamate scollegate |
 | Dart ↔ Swift/Kotlin/Java | canali di piattaforma Flutter, abbinati per nome del canale e del metodo | ogni `invokeMethod` letterale con un gestore | — (medium) | — | un nome di canale o di metodo costruito a runtime |
+| Navigazione Dart | route con nome di Flutter (`pushNamed`, `routes:`, `GoRoute`) | ogni route letterale o costante con una schermata registrata | — (medium) | — | un nome di route costruito a runtime |
 
 Come leggere un arco:
 
@@ -479,6 +480,18 @@ scripts/cg selftest
 
 <a id="news"></a>
 ## Novità
+
+**Prossima versione (su main) — chiamate sugli oggetti misurate contro i compilatori, Flutter fra i linguaggi**
+
+- **Java risolve le chiamate sugli oggetti.** Ricevitori tipati, ereditarietà, overload con le tre fasi di Java, generici; i test raggiungono il codice principale. Contro `javac`: Apache Commons Lang dal 2,4% al 99,0% delle chiamate, jsoup dal 3,0% al 99,1%, nessun arco `high` sbagliato ([JAVA](docs/JAVA.md)).
+- **Dart risolve le chiamate sugli oggetti.** Campi, parametri e variabili tipati, costruttori, tipi di ritorno, catene, `widget` di Flutter, `ref.read`/`watch` di Riverpod, mixin, part ed export. Contro l'analizzatore Dart: un'app Flutter dall'8,6% al 98,7%, il framework Flutter dal 2,2% al 76,3%, nessun arco `high` sbagliato ([DART](docs/DART.md)).
+- **La sintassi Dart recente viene letta.** Scorciatoie col punto (`.circular(8)`, Dart 3.10), elementi null-aware (`[?a]`, Dart 3.8) e `x.m<T>(a)`, che la grammatica legge male: nel framework Flutter i file illeggibili passano da 480 a 17.
+- **I limiti vengono dichiarati.** `cg index` e `cg stats` contano, per linguaggio, le chiamate con un nome del progetto che restano scollegate; `impact` e `callers` le elencano. Le chiamate su tipi esterni (`List`, `BuildContext`, `ref` di Riverpod) e nei file generati (`*.g.dart`) sono contate a parte, così restano i buchi veri: nell'app il 94% delle chiamate con un nome del progetto è collegato.
+- **`high` significa un solo bersaglio possibile.** Un metodo con override nel progetto dà archi medium verso il metodo dichiarato e ogni override, in Java e Dart.
+- **Canali di piattaforma Flutter.** `invokeMethod('m')` su un `MethodChannel` è collegato al codice Swift, Kotlin o Java che risponde a `m`; i file Kotlin sono indicizzati per le dichiarazioni ([CHANNELS](docs/CHANNELS.md)).
+- **Route con nome di Flutter.** `pushNamed(Schermata.routeName)`, `Navigator.pushNamed(context, '/x')` o un aiuto che riceve una costante di route sono collegati alla schermata registrata in `routes:` o in un `GoRoute`, così `impact` su una schermata mostra chi la apre.
+- **Le cartelle `storage`, `cache`, `build`** dentro `lib/` o `src/` vengono indicizzate (prima erano saltate a qualunque profondità).
+- La [tabella sopra](#languages) mostra cosa collega ogni linguaggio, misurato dove c'era un compilatore.
 
 **1.9.0 — locate, test da lanciare, scala di Django e localizzazione misurata**
 

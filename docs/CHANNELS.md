@@ -1,4 +1,4 @@
-# Flutter platform channels
+# Flutter platform channels and named routes
 
 A Flutter app reaches native code through `MethodChannel`: Dart calls
 `invokeMethod('capture')` on a channel name, and Swift, Kotlin or Java code registered for the
@@ -42,3 +42,23 @@ which the Dart side invokes with a method name held in a variable.
 Kotlin files (`.kt`, `.kts`) are indexed for their declarations: classes, objects, companion
 objects, functions and local functions, with full spans for search and maps. Calls between Kotlin
 functions are not extracted or resolved, so none is reported as a gap.
+
+## Flutter named routes
+
+`Navigator.pushNamed` and the routes table connect screens through strings too: the code that
+opens `/sleep-stress` and the `SleepStressForm` registered for it share only the name.
+
+- **Routes.** `static const routeName = '/x'` (any `static const` string starting with `/`) in a
+  class; entries of `routes: {...}` (also inside `if (cond) ...{...}`) whose key is a literal or a
+  `Class.field` constant and whose builder constructs a widget; `GoRoute(path: '/x', builder: ...)`.
+  A builder that calls a helper (`(c) => _pilotPanel(c)`) registers the class of the constant.
+- **Openings.** `pushNamed`, `pushReplacementNamed`, `popAndPushNamed`, `pushNamedAndRemoveUntil`
+  and the restorable forms with a literal route (`Navigator.pushNamed(context, '/x')` too);
+  GoRouter `go`/`push`/`replace` with a literal path; and any reference to a route constant whose
+  name contains `route` or `path` (`Screen.routeName`, `Legal.termsRoute`) outside the routes
+  table, so a helper such as `_open(Screen.routeName)` counts where the constant is passed.
+- **Target.** The screen's unnamed constructor when it declares one, else its class. Medium edges.
+
+`cg routes` lists every route with its screens and the places that open it; `--unlinked` keeps
+the routes without a screen or with an opening that reaches none. A route built at run time
+(`'/item/$id'`, a name in a variable) is not followed.
