@@ -110,15 +110,13 @@ The Dart analyzer (package `analyzer` 14.7, Dart 3.14) resolved every method cal
 and constructor in two projects. Each analyzer target inside the project was compared
 with code-graph's edge at the same line and name.
 
-| Project | Calls the analyzer resolves | Found, engine 1.9.0 | Found, this engine | Found with high confidence | High edges wrong |
-|---|---:|---:|---:|---:|---:|
-| Flutter app with Riverpod and Drift (201 files) | 2,879 | 8.6% | 98.7% | 83.0% | 0 of 2,391 |
-| Flutter framework `packages/flutter` (2,900 files) | 213,268 | 2.2% | 76.3% | 72.5% | 0 of 154,528 |
+| Project | Calls the analyzer resolves | Found | Found with high confidence | High edges wrong |
+|---|---:|---:|---:|---:|
+| Flutter app with Riverpod and Drift (201 files) | 2,879 | 98.7% | 83.0% | 0 of 2,391 |
+| Flutter framework `packages/flutter` (2,900 files) | 213,268 | 76.3% | 72.5% | 0 of 154,528 |
 
-Remeasured on 3 December 2026 after overridden members became medium (see Members above)
-and dot shorthands and null-aware elements became readable: the framework's unreadable
-files went from 480 to 17, and its calls whose target lives in them now count (213,268
-instead of 212,630). The high edges are the calls with one possible target.
+Overridden members are medium (see Members above), so the high edges are the calls with one
+possible target. In the framework, 17 files stay out because the parser cannot read them.
 
 The comparison found four wrong rules before release, each now a test: a local
 function in another block hiding a global one, an unreadable mixin skipped in member

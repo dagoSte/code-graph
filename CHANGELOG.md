@@ -4,116 +4,50 @@ Recorded code-graph versions, newest first. Entries follow the repository's
 version changes and review records. Version 1.1.0 describes the original snapshot
 reviewed before the first commit; Git history starts with 1.1.1.
 
-**Unreleased — Java and Dart calls on objects, measured against their compilers; limits said where they matter**
+**Unreleased — calls on objects in all eight languages, measured against their compilers; Flutter across languages**
 
-- **Java resolves calls on objects.** Receivers and arguments are typed from parameters,
-  locals (`var` too), fields, for-each and pattern variables, casts, `new`, literals and
-  declared return types, with class type arguments substituted and a few JDK generic results
-  (`List.get`, `Map.get`, `Optional.get`). Methods follow the project hierarchy; overloads are
-  chosen with Java's three phases; anonymous classes, enum constants (they run a constructor)
-  and implicit `super()` are calls. Tests in `src/test/java` reach `src/main/java` of the same
-  module; a type found only in another module gives medium edges. Measured with `javac` on
-  Apache Commons Lang and jsoup: from 2.4% and 3.0% of the calls to 99.0% and 99.1%, with no
-  wrong high-confidence edge ([JAVA](docs/JAVA.md)).
-- **Swift resolves calls on objects.** The files of a module see each other's types; members come
-  from the type, its extensions (also `extension A.B` and through a `typealias`), superclasses and
-  protocol extensions, and from project extensions of outside types (`extension String`). Receivers
-  are typed from parameters, locals, `if let`/`guard let`, `for in`, properties, return types, casts
-  and `self`/`super`; overloads are chosen by argument labels, defaults, variadics and trailing
-  closures. Files with `@unchecked`, `any`, `nonisolated(unsafe)`, `.success(())`, typed throws or
-  `#if` inside a type are read (they were excluded, and so was every file with an `import`). Against
-  `swiftc`: Alamofire from 0% to 80.9% of the calls, no wrong high-confidence edge ([SWIFT](docs/SWIFT.md)).
-- **Go follows receivers further.** Receivers are typed from call results the project declares,
-  other locals, `range` over declared slices and struct fields along a chain; methods are promoted
-  through embedded fields, aliases and generic types; a call through an interface gives medium edges
-  to the interface method and every implementation. Locals are scoped to their block from the end of
-  their declaration, to the byte. Against `go/types`: chi from 60.0% to 96.2% of the calls, cobra from
-  85.4% to 94.3%, no wrong high-confidence edge ([GO](docs/GO.md)).
-- **TypeScript and JavaScript: wrong certain edges removed.** Measured against `tsc` on hono:
-  a call through an interface with implementations is medium (also in PHP); in an ES module a class
-  name neither declared nor imported is the runtime's global (`new Response()`), not a project type
-  of that name; a class field holding a function and a function's local hide the method or module
-  function of that name; a TypeScript field keeps its declared type when the constructor assigns it.
-  hono: 30 wrong high edges and 251 on outside calls before, none after; 70.2% of its calls found,
-  70.0% with high confidence; zod's builder chains 19.0%.
-- **Python measured against mypy; returned values keep their class.** A call's result is typed by
-  the callee's declared return type (`-> Text`, `-> Self`, `Optional[X]`, `: Promise<X>`), through
-  chains (`Text("").join(...).plain()`), class methods (`Color.parse(...)`) and `with X() as x`, in
-  Python and TypeScript. On rich and httpx (with tests) code-graph finds 94.6% and 73.0% of the calls
-  mypy binds to project code (88.5% and 71.4% before), hono 71.9%, with no wrong high-confidence edge. A dotted base
-  class (`urllib.request.Request`) is resolved through its module: it no longer names a project
-  class that merely shares the last segment; a project package's re-export still does.
-- **JavaScript measured against `tsc --checkJs`.** On express and axios (with tests) code-graph finds
-  98.3% and 91.4% of the calls the checker binds to project code, with no wrong high-confidence
-  edge. `import X from './x'` and `const X = require('./x')` lead `new X()` and X-typed values to the
-  module's default export or its class of that name; in a CommonJS file too, a class neither declared
-  nor required is the runtime's global (`new FormData()`).
-- **PHP measured against PHPStan.** On monolog and Slim (with tests) code-graph finds 92.1% and
-  80.4% of the calls PHPStan binds to project code, with no wrong high-confidence edge. A declared
-  property or parameter type (`MiddlewareDispatcherInterface $d`) now wins over a value assigned to
-  it in one branch, in PHP and TypeScript.
-- **Overridden methods are medium, in Java and Dart.** When project subtypes override the
-  method a call binds, the object decides at run time: the declared method and every override
-  are medium edges. `high` now means the one definition the call can reach.
-- **Calls on outside types are counted apart.** A Java or Dart call on a `List`, a
-  `BuildContext`, a `String` or another type the project does not declare is recorded as
-  external; `cg stats` (`external_receivers`) and the index warning no longer count it as a
-  gap. Index format 1.7.0: existing indexes are rebuilt.
-- **Dart files with dot shorthands and null-aware elements are read.** `.circular(8)`,
-  `const .all(8)`, `return .idle` (Dart 3.10) and `[?a, ?b]` (Dart 3.8) are hidden from the
-  pinned grammar with every byte in place, so the rest of the file resolves; the shorthand
-  calls themselves stay unlinked (their type comes from the context). In the Flutter
-  framework the unreadable files go from 480 to 17 and the calls found from 68.8% to 76.1%,
-  still with no wrong high-confidence edge.
-- **More outside calls recognised in Dart, generated files counted apart.** Riverpod's `ref`
-  in a provider body, `super.initState()` of a Flutter `State`, `sqlite3.open`, getter chains
-  from an outside value (`theme.textTheme.labelSmall`) and chains from an outside type
-  (`Directory.fromUri(uri).create()`) are external; a supertype the analysis cannot read but
-  the project declares keeps the call a gap. A local function now reads the types of the
-  function around it. A chain that ends on a project member declared with an outside type
-  (`scheduler.scheduleCalls.clear()` on a `List` field, `final rows = await repo.load()` returning
-  `Future<List<T>>`) is external too. Files a tool generates (`*.g.dart`, protobuf, `GENERATED CODE` headers,
-  any language) are marked: `cg stats` shows their unlinked calls apart. In the measured app
-  the linked share of calls with a project name reaches 94%, and none of the 4,005 calls marked
-  external reaches project code.
-- **Flutter platform channels link Dart to native code.** `invokeMethod('m')` (also
-  `invokeListMethod`/`invokeMapMethod`) on a `MethodChannel('name')` is linked to the Swift,
-  Kotlin or Java code that answers `m` on the same channel (`case "m":`, `"m" ->`,
-  `call.method == "m"`): to the function the branch calls when the file declares it, else to the
-  function that registers the handler. Medium edges, across languages, like HTTP links. `cg routes`
-  lists the channel calls and the native handlers no literal Dart call reaches
-  ([CHANNELS](docs/CHANNELS.md)). In the measured app: 17 edges over 5 channels, iOS and Android.
-- **Flutter named routes link who opens a screen to the screen.** `pushNamed('/x')`,
-  `Navigator.pushNamed(context, Screen.routeName)` (and the other `push*Named`, GoRouter
-  `go`/`push` with a literal path) or any reference to a route constant (`_open(Screen.routeName)`)
-  link to the screen registered for that route in `routes:` (also inside `if (...) ...{}`) or a
-  `GoRoute`, else to the class holding the constant. Medium edges; `cg routes` lists the routes,
-  their screens and who opens them. In the measured app: 20 places open 13 screens.
-- **Kotlin files are indexed** for declarations (classes, objects, functions), so search, maps
-  and channel links reach them; Kotlin calls are not resolved.
-- **Dart generic calls with one type and one argument are calls.** The grammar reads
-  `await x.m<T>(a)` as two comparisons; that shape cannot be a comparison in Dart, so it is
-  recorded as the call it is.
-- **The READMEs show what each language links**, measured against the compiler where one was
-  available, and how to read `high`, `medium` and unlinked calls.
+- **Calls on objects.** Receivers and arguments are typed from parameters, locals, fields, constructors,
+  casts, loop variables and declared return types, through inheritance, mixins, extensions, protocols,
+  promoted and embedded members, with overloads chosen as the compiler chooses them (Java's three
+  phases, Swift's argument labels, Dart and Go scopes to the block). Each language is measured call by
+  call against its compiler or type checker, with no wrong high-confidence edge in any project:
 
-- **Dart resolves calls on objects.** Typed fields, parameters and locals, constructor values,
-  declared return types (`Future<T>` after `await`), record typedefs, chains through fields,
-  getters and calls, cascades, `a ?? b`, for-in over `List`/`Iterable`/`Set`, closure
-  parameters from the callback type the callee declares, Flutter `State<W>.widget` and Riverpod
-  `ref.read`/`ref.watch` of `Provider<T>` and `NotifierProvider`. Members follow mixins and
-  project superclasses; overrides in project subtypes are medium edges. Libraries with `part`
-  files, `export` chains, local functions (now symbols) and unnamed `library;` are read; an
-  outside or `dart:` import no longer hides a project name. Measured with the Dart analyzer:
-  a Flutter app goes from 8.6% to 98.6% of its calls, the Flutter framework from 2.2% to 68.8%,
-  with no wrong high-confidence edge in either ([DART](docs/DART.md)).
-- **Limits are reported where they matter.** `cg index` and `cg stats` print, per language,
-  how many call sites use the name of a project function but stay unlinked, and which Dart
-  files the parser cannot read. `impact` and `callers` (CLI, JSON and MCP) list the unlinked
-  call sites with the target's name, so "no callers" is not mistaken for a certainty.
-- **Source folders named `storage`, `cache`, `build`, `dist`, `coverage` or `env` are
-  indexed** when they sit inside `lib`, `src`, `Sources`, `pkg`, `internal` or `test(s)`
-  (for example `lib/infrastructure/storage`); at the project root they are still skipped.
+  | Language | Measured on | Calls found |
+  |---|---|---:|
+  | Java | Apache Commons Lang, jsoup (javac) | 99.0%, 99.1% |
+  | Dart | a Flutter app, the Flutter framework (Dart analyzer) | 98.7%, 76.3% |
+  | JavaScript | express, axios (`tsc --checkJs`) | 98.3%, 91.4% |
+  | Go | chi, cobra (go/types) | 96.2%, 94.3% |
+  | Python | rich, httpx (mypy) | 94.6%, 73.0% |
+  | PHP | monolog, Slim (PHPStan) | 92.1%, 80.4% |
+  | Swift | Alamofire (swiftc) | 80.9% |
+  | TypeScript | hono, zod (tsc) | 71.9%, 19.1% |
+
+  Details per language: [JAVA](docs/JAVA.md), [DART](docs/DART.md), [GO](docs/GO.md), [SWIFT](docs/SWIFT.md).
+- **`high` means one possible target.** A call through an interface, or to a method overridden in the
+  project, gives medium edges to the declaration and every implementation.
+- **Declared types win.** A declared parameter, property or field type is kept when a value is assigned
+  to it; a dotted Python base (`urllib.request.Request`) resolves through its module; an ES or CommonJS
+  module sees only what it declares, imports or requires, so `new Response()` is the runtime's global.
+- **Values returned by calls keep their class** in Python and TypeScript, also through `with X() as x`.
+- **Newer syntax is read.** Dart dot shorthands (`.circular(8)`), null-aware elements (`[?a]`) and
+  `x.m<T>(a)`; Swift `@unchecked`, `any`, `nonisolated(unsafe)`, `.success(())`, typed throws and `#if`
+  inside types. A form the grammar lacks is hidden from it with every byte in place, only when that makes
+  the whole file readable.
+- **Limits are reported where they matter.** `cg index` and `cg stats` print, per language, how many calls
+  with a project name stay unlinked and which files the parser cannot read; `impact` and `callers` (CLI,
+  JSON and MCP) list the unlinked call sites with the target's name. Calls on outside types (`List`,
+  `BuildContext`, Riverpod `ref`) and in generated files (`*.g.dart`, protobuf, `GENERATED CODE`
+  headers) are counted apart.
+- **Flutter platform channels.** `invokeMethod('m')` on a `MethodChannel('name')` links to the Swift,
+  Kotlin or Java code that answers `m` on the same channel ([CHANNELS](docs/CHANNELS.md)).
+- **Flutter named routes.** `pushNamed`, GoRouter literals and route constants passed to helpers link to
+  the screen registered in `routes:` or a `GoRoute`; `cg routes` lists routes, channels and their callers.
+- **Kotlin files are indexed** for declarations (classes, objects, functions); Kotlin calls are not resolved.
+- **Source folders named `storage`, `cache`, `build`, `dist`, `coverage` or `env`** are indexed inside
+  `lib`, `src`, `Sources`, `pkg`, `internal` or `test(s)`; at the project root they are still skipped.
+- **The READMEs** show what each language links and how to read `high`, `medium` and unlinked calls.
+  Index format 1.7.0: existing indexes are rebuilt.
 
 **1.9.0 — locate, readable answers, Django scale, a full guide and field fixes**
 

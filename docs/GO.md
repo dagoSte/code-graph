@@ -70,10 +70,10 @@ whole-language support. Indexing never runs Go, downloads modules or invokes a c
 checker; every call it binds to a function or method declared in the module was compared with
 code-graph's edge at the same line and name.
 
-| Project | Calls the type checker binds to the module | Found, engine 1.9.0 | Found, this engine | Found with high confidence | Wrong high edges |
-|---|---:|---:|---:|---:|---:|
-| go-chi/chi (with tests) | 1,359 | 60.0% | 96.2% | 86.8% | 0 of 1,179 |
-| spf13/cobra (with tests) | 2,191 | 85.4% | 94.3% | 94.3% | 0 of 2,067 |
+| Project | Calls the type checker binds to the module | Found | Found with high confidence | Wrong high edges |
+|---|---:|---:|---:|---:|
+| go-chi/chi (with tests) | 1,359 | 96.2% | 86.8% | 0 of 1,179 |
+| spf13/cobra (with tests) | 2,191 | 94.3% | 94.3% | 0 of 2,067 |
 
 No high edge lands on a call the type checker binds outside the module. What is missed is mostly
 receivers produced by function values, map and channel elements, and generic results.

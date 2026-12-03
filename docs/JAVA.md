@@ -70,7 +70,7 @@ per call site (file, line of the name, name).
 | Apache Commons Lang (main + tests) | 656 | 44,357 | 99.0% | 87.3% | 0 |
 | jsoup (main + tests) | 216 | 22,641 | 99.1% | 87.9% | 0 |
 
-Before this version the adapter linked 2.4% and 3.0% of these calls. Medium edges beside the
+Medium edges beside the
 right one are overrides and overload candidates, by design. What remains unlinked is mostly
 calls on untyped lambda parameters, results of generic methods whose type comes from the
 call's target, and receivers built by external generic APIs (`stream().map(...)`).

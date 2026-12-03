@@ -54,9 +54,9 @@ declarations the module writes down.
 applied reference to a function, method or initializer declared in the module was compared with
 code-graph's edge at the same line and called name.
 
-| Project | Calls the compiler binds to the module | Found, engine 1.9.0 | Found, this engine | Found with high confidence | Wrong high edges |
-|---|---:|---:|---:|---:|---:|
-| Alamofire (Source/, 41 files) | 1,223 | 0% | 80.9% | 56.2% | 0 of 687 |
+| Project | Calls the compiler binds to the module | Found | Found with high confidence | Wrong high edges |
+|---|---:|---:|---:|---:|
+| Alamofire (Source/, 41 files) | 1,223 | 80.9% | 56.2% | 0 of 687 |
 
 No edge, high or medium, lands on a call the compiler binds outside the module. What is missed is
 mostly `$0` closure parameters, `.member` shorthands and members reached through generic results.
