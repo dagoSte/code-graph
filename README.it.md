@@ -485,7 +485,13 @@ scripts/cg selftest
 <a id="news"></a>
 ## Novità
 
-**Prossima versione (su main) — chiamate sugli oggetti in Java, Dart, Swift e Go misurate contro i compilatori, Flutter fra i linguaggi**
+**Prossima versione (su main) — chiamate sugli oggetti in Java, Dart, Swift, Go, Python e TypeScript, misurate contro i loro compilatori; Flutter fra i linguaggi**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/news-coverage-dark.svg">
+  <img alt="Chiamate collegate prima e ora, per progetto misurato" src="docs/images/news-coverage-light.svg" width="760">
+</picture>
+
 
 - **Java risolve le chiamate sugli oggetti.** Ricevitori tipati, ereditarietà, overload con le tre fasi di Java, generici; i test raggiungono il codice principale. Contro `javac`: Apache Commons Lang dal 2,4% al 99,0% delle chiamate, jsoup dal 3,0% al 99,1%, nessun arco `high` sbagliato ([JAVA](docs/JAVA.md)).
 - **Dart risolve le chiamate sugli oggetti.** Campi, parametri e variabili tipati, costruttori, tipi di ritorno, catene, `widget` di Flutter, `ref.read`/`watch` di Riverpod, mixin, part ed export. Contro l'analizzatore Dart: un'app Flutter dall'8,6% al 98,7%, il framework Flutter dal 2,2% al 76,3%, nessun arco `high` sbagliato ([DART](docs/DART.md)).

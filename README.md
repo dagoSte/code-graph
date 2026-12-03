@@ -485,7 +485,13 @@ scripts/cg selftest
 <a id="news"></a>
 ## What's new
 
-**Next version (on main) — Java, Dart, Swift and Go calls on objects measured against the compilers, Flutter across languages**
+**Next version (on main) — calls on objects in Java, Dart, Swift, Go, Python and TypeScript, measured against their compilers; Flutter across languages**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/news-coverage-dark.svg">
+  <img alt="Calls linked before and now, per measured project" src="docs/images/news-coverage-light.svg" width="760">
+</picture>
+
 
 - **Java resolves calls on objects.** Typed receivers, inheritance, overloads with Java's three phases, generics; tests reach main code. Against `javac`: Apache Commons Lang 2.4% → 99.0% of the calls, jsoup 3.0% → 99.1%, no wrong high-confidence edge ([JAVA](docs/JAVA.md)).
 - **Dart resolves calls on objects.** Typed fields, parameters and locals, constructors, return types, chains, Flutter `widget`, Riverpod `ref.read`/`watch`, mixins, parts and exports. Against the Dart analyzer: a Flutter app 8.6% → 98.7%, the Flutter framework 2.2% → 76.3%, no wrong high-confidence edge ([DART](docs/DART.md)).
