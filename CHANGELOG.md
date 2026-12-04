@@ -21,7 +21,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
   | Python | rich, httpx (mypy) | 94.6%, 97.3% |
   | PHP | monolog, Slim (PHPStan) | 94.4%, 97.5% |
   | Swift | Alamofire (swiftc) | 80.9% |
-  | TypeScript | hono, zod (tsc) | 86.8%, 80.0% |
+  | TypeScript | hono, zod (tsc) | 87.9%, 80.0% |
 
   Details per language: [JAVA](docs/JAVA.md), [DART](docs/DART.md), [GO](docs/GO.md), [SWIFT](docs/SWIFT.md).
 - **`high` means one possible target.** A call through an interface, or to a method overridden in the
@@ -40,6 +40,9 @@ reviewed before the first commit; Git history starts with 1.1.1.
   places each call on the line of its method name.
 - **Python objects built from a module attribute keep their class**: `url = httpx.URL(...)` with `import httpx`
   is a `URL` when the package re-exports a project class of that name, so `url.join()` and `client.get()` are linked.
+- **A JS/TS function imported by name is certain** when the file the import names declares it (`import { cache }
+  from '.'`; through `export *` barrels it stays medium), and **a property read through a getter has its declared type** (`c.req.param()` with
+  `get req(): HonoRequest`).
 - **TypeScript namespaces are followed**: `util.assertEqual()` with `import { util }` reaches the member of
   `namespace util { }`, and `import { z }` of a module imported as a namespace and re-exported reaches its
   exports. A JS/TS chain split over lines places each call on the line of its method name.
@@ -62,7 +65,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Source folders named `storage`, `cache`, `build`, `dist`, `coverage` or `env`** are indexed inside
   `lib`, `src`, `Sources`, `pkg`, `internal` or `test(s)`; at the project root they are still skipped.
 - **The READMEs** show what each language links and how to read `high`, `medium` and unlinked calls.
-  Index format 1.7.5: existing indexes are rebuilt.
+  Index format 1.7.6: existing indexes are rebuilt.
 
 **1.9.0 — locate, readable answers, Django scale, a full guide and field fixes**
 

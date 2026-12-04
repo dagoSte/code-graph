@@ -178,6 +178,18 @@ class SchemaBuilders(TypeScriptBindings):
         self.assertEqual(target, [(2,)])   # the namespace's assertEqual, not the module's own homonym
         self.assertEqual(lines, {'string': 6, 'min': 7})
 
+    def test_named_imports_are_certain_and_getters_type_property_reads(self):
+        edges = self.index({'src/cache/index.ts': 'export const cache = (name: string) => name\n',
+                            'src/cache/index.test.ts': "import { cache } from '.'\nexport function useCache() { cache('x') }\n",
+                            'src/request.ts': 'export class HonoRequest { param(n: string) { return n } }\n',
+                            'src/context.ts': "import { HonoRequest } from './request'\n"
+                                              'export class Context {\n  get req(): HonoRequest<string> { return new HonoRequest() }\n'
+                                              '  json(x: unknown) { return x }\n}\n',
+                            'src/handler.ts': "import { Context } from './context'\n"
+                                              "export function handle(c: Context) { return c.req.param('id') }\n"})
+        self.assertIn(('cache', 'high'), {(b, c) for a, b, c in edges if a == 'useCache'})
+        self.assertIn(('HonoRequest.param', 'high'), {(b, c) for a, b, c in edges if a == 'handle'})
+
     def test_function_under_a_type_assertion_is_a_function(self):
         # the grammar reads some generic arrows (`= <T>(x: T) => x`) the same way: a type assertion around the function
         edges = self.index({'src/hooks.ts': "import { update } from './render'\n"

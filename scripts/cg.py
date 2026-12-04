@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.7.5"
+INDEX_VERSION = "1.7.6"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -263,6 +263,9 @@ class Extractor:
                         written = txt(returns).lstrip(":").strip() if returns is not None else ""
                         if not written and self.f == "js" and cls is not None:
                             written = self.returned_spec(n, cls)   # min() { return this._addCheck(...) }: no type written
+                        if self.f == "js" and n.type == "method_definition" and any(c.type == "get" for c in n.children):
+                            self.observations.append(dict(owner=sidx, kind="js.getter", callee="", line=n.start_point[0] + 1,
+                                                          value="", value_kind="getter"))
                         if written:
                             self.observations.append(dict(owner=sidx, kind="ret", callee=written[:160], line=n.start_point[0] + 1,
                                                           value="", value_kind="return_type"))
@@ -1340,6 +1343,12 @@ class Extractor:
             return found if found and not found.startswith("__builtin__:") else None
         if t in ("attribute", "member_expression"):
             found = self.type_of(node, func, cls)
+            if not found and t == "member_expression" and self.f == "js":
+                obj, prop = node.child_by_field_name("object"), node.child_by_field_name("property")
+                receiver = self.spec_of(obj, func, cls, depth + 1) if obj is not None and obj.type != "this" else (
+                    self.syms[cls]["name"] if cls is not None and obj is not None else None)
+                if receiver and prop is not None and prop.type == "property_identifier" and not receiver.startswith("@"):
+                    return "ret:" + receiver + "#get:" + txt(prop)   # c.req: what the getter `get req(): HonoRequest` returns
             return found if found and not found.startswith("__builtin__:") else None
         if t == "new_expression":
             return self.new_type(node)
@@ -2468,6 +2477,7 @@ def resolve(db):
     db.execute("DELETE FROM external_calls")
     js_fields = set(db.execute("SELECT owner_id,callee FROM observations WHERE kind='js.field'"))
     js_holder = {}
+    js_getters = {owner for owner, in db.execute("SELECT owner_id FROM observations WHERE kind='js.getter'")}
     js_module_files = {fid for fid, _ in db.execute("SELECT file_id,callee FROM observations WHERE kind='js.class_import'")}
     js_class_imports = {(fid, local): tuple(json.loads(value)) for fid, local, value in db.execute(
         "SELECT file_id,callee,value FROM observations WHERE kind='js.class_import'")}
@@ -2644,7 +2654,11 @@ def resolve(db):
                     found = returned_class(member, parent if parent is not None and syms[parent][2] in CLASSLIKE else None)
             elif hash_:
                 owner = spec_class(fid, receiver, depth + 1)
+                getter = method.startswith("get:")
+                method = method.removeprefix("get:")
                 methods = find_method(owner, method) if owner is not None else []
+                if getter:   # a property read: only a getter's declared result types it
+                    methods = [m for m in methods if m in js_getters]
                 if len(methods) == 1:
                     found = returned_class(methods[0], owner)
             else:
@@ -2982,7 +2996,11 @@ def resolve(db):
             if local:
                 targets, conf = local[:1], "high"
             elif cands:
-                im = import_match(fid, cands, name)
+                # import { cache } from '.': one declaration in the very file the import names is the bound one
+                # (through `export *` barrels the shared-name check below still decides)
+                direct = [c for c in cands if file_of[c] in set(js.files(fid, binding[1]))] \
+                    if binding and fam(langs[fid]) == "js" else []
+                im = direct if len(direct) == 1 and len(cands) == 1 else import_match(fid, cands, name)
                 if im:
                     targets, conf = im[:3], "high" if len(im) == 1 else "medium"
                 elif len(cands) == 1:
