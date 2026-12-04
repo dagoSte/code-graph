@@ -257,10 +257,20 @@ def locals_of(root,first,last):
         elif kind=='lambda_parameter':
             name=node.child_by_field_name('name')
             annotation=next((n for n in node.named_children if n.type in ('user_type','optional_type','array_type')),None)
+            lam=node.parent.parent.parent if node.parent is not None and node.parent.parent is not None else None
+            site=closure_site(lam) if annotation is None and lam is not None and lam.type=='lambda_literal' else None
             if name is not None:   # a closure parameter is in scope from its own column: `state.write { state in ... }`
-                out.append([clean(name),'t' if annotation is not None else '?',type_text(annotation) if annotation is not None else '',
+                position=[c for c in node.parent.named_children if c.type=='lambda_parameter'].index(node)
+                out.append([clean(name),'t' if annotation is not None else ('closure' if site else '?'),
+                            type_text(annotation) if annotation is not None else (site+[position] if site else ''),
                             name.start_point[0]+1+name.start_point[1]/100000,
                             node.parent.parent.end_point[0]+1 if node.parent is not None and node.parent.parent is not None else last])
+        elif kind=='lambda_literal' and node.child_by_field_name('type') is None:
+            site=closure_site(node)   # { $0.request(...) }: the implicit parameters take the passed-to function's types
+            if site:
+                for position in range(4):
+                    out.append(['$%d'%position,'closure',site+[position],node.start_point[0]+1+node.start_point[1]/100000,
+                                node.end_point[0]+1])
         elif kind=='catch_block':
             out.append(['error','?','',node.start_point[0]+1,node.end_point[0]+1])
     return out
@@ -277,7 +287,8 @@ def parameters_of(node):
             inner=next((n for n in written.named_children if n.type in ('user_type','function_type','optional_type')),None)
             written=inner if inner is not None and inner.type=='function_type' else written
         variadic=any(c.type=='...' or txt(c)=='...' for c in parameter.children)
-        out.append(dict(label=label,name=clean(internal) if internal is not None else label,type=type_text(written),
+        written_text=type_text(written) or (' '.join(txt(written).split()) if written is not None and written.type=='function_type' else '')
+        out.append(dict(label=label,name=clean(internal) if internal is not None else label,type=written_text,
                         function=written is not None and written.type in ('function_type','attributed_type'),variadic=variadic))
     defaults=node.children_by_field_name('default_value')
     # A default value follows its parameter: mark the parameter just before each default.
@@ -350,6 +361,18 @@ def handle_call(ex,node,owner,class_id=None):
         name,receiver=head(callee)   # leaf(_:), Item.save(value:): a function value selected by its labels
         if name:ex.references.append(dict(owner=owner,name=name,receiver=receiver,kind='swift.function_value',line=node.start_point[0]+1))
         return callee
+    name,receiver,names,trailing,at=call_parts(node,callee)
+    payload=json.dumps([receiver,names,trailing,at.start_point[1]],separators=(',',':'))
+    ex.calls.append(dict(caller=owner,name=name or '<indirect>',recv='swift_call '+payload,
+        recv_name='.'.join(_names(receiver)) if receiver else '',line=at.start_point[0]+1,column_bytes=at.start_point[1],
+        nargs=len(names)+trailing,splat=0,dynamic=int(not name),end=(node.end_point[0]+1,node.end_point[1])))
+    return callee
+
+
+def call_parts(node,callee=None):
+    """(name, receiver spec, argument labels, trailing closures, node the call sits on) of a call."""
+    if callee is None:
+        callee=unwrap(tail(next((n for n in node.named_children if n.type not in ('call_suffix','constructor_suffix')),None)))
     names,trailing=labels(node)
     name,receiver,at='',None,node
     if node.type=='constructor_expression':
@@ -366,11 +389,27 @@ def handle_call(ex,node,owner,class_id=None):
         elif callee.child_by_field_name('target') is None:
             suffix=callee.child_by_field_name('suffix');member=suffix.child_by_field_name('suffix') if suffix is not None else None
             if member is not None:name,receiver,at=clean(member),['implicit'],member
-    payload=json.dumps([receiver,names,trailing,at.start_point[1]],separators=(',',':'))
-    ex.calls.append(dict(caller=owner,name=name or '<indirect>',recv='swift_call '+payload,
-        recv_name='.'.join(_names(receiver)) if receiver else '',line=at.start_point[0]+1,column_bytes=at.start_point[1],
-        nargs=len(names)+trailing,splat=0,dynamic=int(not name),end=(node.end_point[0]+1,node.end_point[1])))
-    return callee
+    return name,receiver,names,trailing,at
+
+
+def closure_site(lam):
+    """Where a closure is passed: [call name, receiver, labels, trailing, line, column, slot], slot ['t', k, count] for
+    the k-th trailing closure or ['a', i] for the i-th argument; None when it is not an argument of a call."""
+    parent=lam.parent
+    if parent is None:return None
+    if parent.type=='call_suffix':
+        call=parent.parent
+        lambdas=[c for c in parent.named_children if c.type=='lambda_literal']
+        slot=['t',lambdas.index(lam),len(lambdas)]
+    elif parent.type=='value_argument' and parent.parent is not None and parent.parent.parent is not None \
+            and parent.parent.parent.type=='call_suffix':
+        call=parent.parent.parent.parent
+        slot=['a',[c for c in parent.parent.named_children if c.type=='value_argument'].index(parent)]
+    else:return None
+    if call is None or call.type!='call_expression':return None
+    name,receiver,names,trailing,at=call_parts(call)
+    if not name:return None
+    return [name,receiver,names,trailing,at.start_point[0]+1,at.start_point[1],slot]
 
 
 def _names(spec):
@@ -807,8 +846,51 @@ class SwiftFiles:
         found=self.type_named(text,fid,context)
         return found if found is not None else 'ext:'+text.split('<')[0]
 
+    def closure_value(self,fid,scope,entry,depth):
+        """The type a closure parameter takes from the parameter of the function the closure is passed to."""
+        name,receiver,names,trailing,line,column,slot,position=entry[2]
+        chosen,sure,_=self.invoke(fid,scope,receiver,name,names,trailing,line+column/100000,depth+1)
+        if len(chosen)!=1:return None
+        params=self.facts[chosen[0]].get('params',[])
+        if slot[0]=='t':
+            closures=[p for p in params if p[3] or self.maybe_closure(p[4])][-slot[2]:]
+            param=closures[slot[1]] if len(closures)==slot[2] else None
+        else:
+            label=names[slot[1]] if slot[1]<len(names) else None
+            group=[p for p in params if p[0]==label] if label and label!='_' else \
+                [p for p in params if p[0]=='_'][names[:slot[1]].count('_'):][:1]
+            param=group[0] if len(group)==1 else None
+        if param is None:return None
+        text=param[4].strip()
+        while text.startswith('@'):text=text.split(None,1)[1] if ' ' in text else ''
+        if not text.startswith('('):return None
+        depth_,parts,current=0,[],''
+        for ch in text[1:]:
+            if ch in '([<':depth_+=1
+            elif ch in ')]>':
+                if depth_==0:break
+                depth_-=1
+            if ch==',' and depth_==0:parts.append(current);current=''
+            else:current+=ch
+        parts.append(current)
+        if position>=len(parts):return None
+        part=parts[position].strip()
+        if ':' in part and part.split(':')[0].replace('_','').strip().isidentifier():part=part.split(':',1)[1].strip()
+        for word in ('inout ','any ','some ','__owned '):part=part.removeprefix(word)
+        part=part.rstrip('?!').strip()
+        base=part.split('<')[0]
+        if not part or not base.replace('.','').isidentifier() or base in self.facts[chosen[0]].get('generics',[]):return None
+        target=self.written(part,self.symbols[chosen[0]][0],chosen[0])
+        return ('v',target,sure) if isinstance(target,int) else None
+
     def local_value(self,fid,scope,entry,depth):
         kind=entry[1]
+        if kind=='closure':
+            key=('closure',id(entry))
+            if key not in self.cache:
+                self.cache[key]=None
+                self.cache[key]=self.closure_value(fid,scope,entry,depth)
+            return self.cache[key]
         if kind=='t':
             return ('v',self.written(entry[2],fid,scope),True) if entry[2] else None
         if kind in ('e','unwrap'):

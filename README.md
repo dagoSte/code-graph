@@ -450,7 +450,7 @@ were compared with what the compiler itself binds, call by call, on real project
 | Java | jsoup, 216 files, against `javac` | 99.1% | 87.9% | 0 of 19,904 | as above |
 | Dart | a Flutter app with Riverpod and Drift, 225 files, against the Dart analyzer | 98.7% | 84.7% | 0 of 2,998 | generic inference (`List<T>.where((r) => r.x())`), `dynamic` |
 | Dart | the Flutter framework, 2,900 files | 88.8% | 85.0% | 0 of 182,065 | generic inference, dot shorthands (`.circular(8)`: the type comes from the context), 12 files the parser cannot read, `icons.dart` over 1 MB |
-| Swift | Alamofire, 41 files, against `swiftc` | 80.9% | 56.2% | 0 of 687 | `$0` closure parameters, `.member` shorthands, generic results |
+| Swift | Alamofire, 41 files, against `swiftc` | 84.5% | 56.2% | 0 of 687 | closures passed to generic parameters, `.member` shorthands, generic results |
 | Go | go-chi/chi and spf13/cobra with tests, against `go/types` | 96.2% / 94.3% | 86.8% / 94.3% | 0 of 3,246 | function values, map and channel elements, generic results |
 | TypeScript | hono and zod with tests, against `tsc` | 87.9% / 80.0% | 80.9% / 79.3% | 0 of 10,349 | callback parameters typed by inference (`app.get('/', (c) => c.text())`), results of generic functions |
 | Python | rich and httpx with tests, against mypy | 94.6% / 97.3% | 83.3% / 90.5% | 0 of 5,115 | generic containers, module constants, values without a declared return type |

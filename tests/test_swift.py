@@ -49,6 +49,14 @@ class Swift(unittest.TestCase):
     def conf(self,caller):
         return {(name,conf) for _,owner,_,name,conf in self.edges() if owner==caller}
 
+    def test_closure_parameters_take_the_type_the_called_function_declares(self):
+        self.put('a.swift','final class Monitor {\n  func seen(_ n: Int) {}\n}\nfinal class Store {\n  func load(at: Int) {}\n}\n'
+                 'func perform(_ event: @Sendable @escaping (Monitor) -> Void) {}\n'
+                 'func run(on store: Store, work: (Store, Int) -> Void) {}\n'
+                 'func drive(store: Store) {\n  perform { $0.seen(1) }\n  run(on: store, work: { s, n in s.load(at: n) })\n}\n')
+        self.index()
+        self.assertTrue({('a.swift','Monitor.seen'),('a.swift','Store.load')} <= self.targets('drive'), self.targets('drive'))
+
     def test_private_fileprivate_functions_and_recursive_calls(self):
         self.put('main.swift','private func leaf()->Int {return 1}\nfileprivate func other()->Int{return leaf()}\n'
                  'private func recur(_ n:Int)->Int {return n>0 ? recur(n-1):leaf()}\nfunc drive()->Int{return other()+recur(1)}\n')

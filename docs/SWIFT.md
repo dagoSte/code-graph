@@ -25,7 +25,8 @@ declarations the module writes down.
   same name. `private` and `fileprivate` globals are visible only in their file.
 - **Values.** Receivers are typed from parameters, locals (`let x: T`, `let x = T(...)`,
   `let x = f()` with a declared return type), `if let` / `guard let`, `for x in xs` over an array,
-  closure parameters with a written type, properties (stored or computed, in the type and its
+  closure parameters with a written type or typed by the parameter they are passed to (`perform { $0.seen() }`
+  with `perform(_ event: (Monitor) -> Void)`), properties (stored or computed, in the type and its
   extensions, inherited from project superclasses), `self`, `super`, `Self`, static members, casts
   (`as? T`) and singletons of outside types (`NotificationCenter.default`). A closure parameter, a
   local or a tuple binding with the name of a function hides it (`{ leaf in leaf() }`).
@@ -43,7 +44,7 @@ declarations the module writes down.
 - **Initializers.** `Repo(...)` and `Repo.init(...)` link to the matching `init`; a type without one
   links to the type itself (memberwise or default initializer).
 - **Gaps and outside calls.** A call on a value of an outside type is recorded as external.
-  `$0` closure parameters, `.member` shorthands (their type comes from the context), key paths,
+  closures passed to generic or untyped parameters, `.member` shorthands (their type comes from the context), key paths,
   operators and generic inference stay unlinked; a standard-library function name (`abs`, `min`,
   `print`) called without a receiver is not linked. An unreadable file of the module makes global
   function calls medium: it may declare an overload.
@@ -56,10 +57,10 @@ code-graph's edge at the same line and called name.
 
 | Project | Calls the compiler binds to the module | Found | Found with high confidence | Wrong high edges |
 |---|---:|---:|---:|---:|
-| Alamofire (Source/, 41 files) | 1,223 | 80.9% | 56.2% | 0 of 687 |
+| Alamofire (Source/, 41 files) | 1,223 | 84.5% | 56.2% | 0 of 687 |
 
 No edge, high or medium, lands on a call the compiler binds outside the module. What is missed is
-mostly `$0` closure parameters, `.member` shorthands and members reached through generic results.
+mostly closures passed to generic parameters, `.member` shorthands and members reached through generic results.
 The comparison found these rules before release, each now a test: the grammar reads
 `a.b() + c.d()` as `(a.b() + c).d()`, so the receiver is the right operand; a closure parameter is in
 scope from its own column (`state.write { state in ... }`); a parameter typed with a function alias

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="524" viewBox="0 0 760 524" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
 <title id="t">Calls linked to the code they reach</title>
-<desc id="d">Java Commons Lang: 99.0%; Java jsoup: 99.1%; Dart Flutter app: 98.7%; Dart Flutter framework: 88.8%; Go chi: 96.2%; Go cobra: 94.3%; Swift Alamofire: 80.9%; Python rich: 94.6%; Python httpx: 97.3%; TypeScript hono: 87.9%; TypeScript zod: 80.0%; JavaScript express: 97.6%; JavaScript axios: 90.2%; PHP monolog: 94.4%; PHP Slim: 97.5%</desc>
+<desc id="d">Java Commons Lang: 99.0%; Java jsoup: 99.1%; Dart Flutter app: 98.7%; Dart Flutter framework: 88.8%; Go chi: 96.2%; Go cobra: 94.3%; Swift Alamofire: 84.5%; Python rich: 94.6%; Python httpx: 97.3%; TypeScript hono: 87.9%; TypeScript zod: 80.0%; JavaScript express: 97.6%; JavaScript axios: 90.2%; PHP monolog: 94.4%; PHP Slim: 97.5%</desc>
 <rect width="760" height="524" rx="8" fill="#191919"/>
 <text x="24" y="34" font-size="17" font-weight="600" fill="#efefef">Calls linked to the code they reach</text>
 <text x="24" y="56" font-size="12.5" fill="#9c9c9c">Measured call by call against each language’s compiler or type checker</text>
@@ -37,8 +37,8 @@
 <text x="644" y="222" font-size="12.5" font-weight="600" fill="#efefef">94.3%</text>
 <text x="24" y="248" font-size="12.5" font-weight="600" fill="#efefef">Swift</text>
 <text x="180" y="248" font-size="12.5" text-anchor="end" fill="#efefef">Alamofire</text>
-<path fill="#338ced" d="M190,238 h352.0 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-352.0 z"/>
-<text x="644" y="248" font-size="12.5" font-weight="600" fill="#efefef">80.9%</text>
+<path fill="#338ced" d="M190,238 h367.8 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-367.8 z"/>
+<text x="644" y="248" font-size="12.5" font-weight="600" fill="#efefef">84.5%</text>
 <text x="24" y="274" font-size="12.5" font-weight="600" fill="#efefef">Python</text>
 <text x="180" y="274" font-size="12.5" text-anchor="end" fill="#efefef">rich</text>
 <path fill="#338ced" d="M190,264 h412.2 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-412.2 z"/>

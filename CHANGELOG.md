@@ -20,7 +20,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
   | Go | chi, cobra (go/types) | 96.2%, 94.3% |
   | Python | rich, httpx (mypy) | 94.6%, 97.3% |
   | PHP | monolog, Slim (PHPStan) | 94.4%, 97.5% |
-  | Swift | Alamofire (swiftc) | 80.9% |
+  | Swift | Alamofire (swiftc) | 84.5% |
   | TypeScript | hono, zod (tsc) | 87.9%, 80.0% |
 
   Details per language: [JAVA](docs/JAVA.md), [DART](docs/DART.md), [GO](docs/GO.md), [SWIFT](docs/SWIFT.md).
@@ -32,6 +32,9 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Values returned by calls keep their class** in Python and TypeScript, also through `with X() as x`, through a
   method that returns `this` or a call on `this` without writing a type, and through a module member that is a
   class's static factory (`const stringType = ZodString.create`, exported as `string`: `z.string().min(2)`).
+- **Swift closure parameters take the type the called function declares**: in `performEvent { $0.request() }`
+  and `run(work: { s, n in s.load() })`, `$0` and `s` are typed from `(EventMonitor) -> Void` and
+  `(Store, Int) -> Void`.
 - **Dart: one declaration exported by two imports is one binding**, so `Text(...)` in a file importing both
   `material.dart` and `cupertino.dart` is linked; an imported file over 1 MB counts as unreadable, not missing;
   null-aware map values (`{'k': ?v}`) are read.
@@ -65,7 +68,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Source folders named `storage`, `cache`, `build`, `dist`, `coverage` or `env`** are indexed inside
   `lib`, `src`, `Sources`, `pkg`, `internal` or `test(s)`; at the project root they are still skipped.
 - **The READMEs** show what each language links and how to read `high`, `medium` and unlinked calls.
-  Index format 1.7.6: existing indexes are rebuilt.
+  Index format 1.7.7: existing indexes are rebuilt.
 
 **1.9.0 — locate, readable answers, Django scale, a full guide and field fixes**
 

@@ -31,7 +31,7 @@ public/vendor/*
 <!-- cg: stats -->
 ```text
 $ cg stats
-engine 1.9.0 · index schema 1.7.6 · indexed 2026-12-04 09:21:38
+engine 1.9.0 · index schema 1.7.7 · indexed 2026-12-04 10:11:13
 files 11 · lines 165 · symbols 23 · calls 41 · edges 26
 definitions 23 · nodes 34 · resolved callsites 26 · distinct links 25
   edges high: 25
