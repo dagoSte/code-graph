@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="668" viewBox="0 0 760 668" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">One right answer per call</title>
+<desc id="d">express: code-graph 97.3%, search by name 17.3%; httpx: code-graph 97.3%, search by name 71.8%; rich: code-graph 94.6%, search by name 73.3%; cobra: code-graph 94.3%, search by name 89.4%; monolog: code-graph 93.3%, search by name 61.4%; Slim: code-graph 91.7%, search by name 41.0%; axios: code-graph 89.2%, search by name 60.6%; chi: code-graph 87.9%, search by name 46.7%; jsoup: code-graph 87.7%, search by name 33.0%; Apache Commons Lang: code-graph 87.0%, search by name 48.4%; zod: code-graph 86.4%, search by name 0.0%; Flutter framework: code-graph 85.0%, search by name 14.4%; Flutter app: code-graph 84.7%, search by name 33.4%; hono: code-graph 80.9%, search by name 46.1%; Alamofire: code-graph 55.8%, search by name 51.9%</desc>
+<rect width="760" height="668" rx="8" fill="#ffffff"/>
+<text x="24" y="34" font-size="17" font-weight="600" fill="#191919">One right answer per call</text>
+<text x="24" y="56" font-size="12.5" fill="#666666">Share of the calls the compiler binds to project code, same calls and answers for both</text>
+<rect x="24" y="70" width="11" height="11" rx="2" fill="#257de0"/>
+<text x="41" y="80" font-size="12" fill="#666666">code-graph: certain edge, and right</text>
+<rect x="274" y="70" width="11" height="11" rx="2" fill="#a3a3a3"/>
+<text x="291" y="80" font-size="12" fill="#666666">Search by name: only the right function proposed</text>
+<line x1="210.0" y1="98" x2="210.0" y2="608" stroke="#e6e6e6" stroke-width="1"/>
+<text x="210.0" y="624" font-size="11" text-anchor="middle" fill="#666666">0%</text>
+<line x1="315.0" y1="98" x2="315.0" y2="608" stroke="#e6e6e6" stroke-width="1"/>
+<text x="315.0" y="624" font-size="11" text-anchor="middle" fill="#666666">25%</text>
+<line x1="420.0" y1="98" x2="420.0" y2="608" stroke="#e6e6e6" stroke-width="1"/>
+<text x="420.0" y="624" font-size="11" text-anchor="middle" fill="#666666">50%</text>
+<line x1="525.0" y1="98" x2="525.0" y2="608" stroke="#e6e6e6" stroke-width="1"/>
+<text x="525.0" y="624" font-size="11" text-anchor="middle" fill="#666666">75%</text>
+<line x1="630.0" y1="98" x2="630.0" y2="608" stroke="#e6e6e6" stroke-width="1"/>
+<text x="630.0" y="624" font-size="11" text-anchor="middle" fill="#666666">100%</text>
+<text x="200" y="114" font-size="12.5" text-anchor="end" fill="#191919">express</text>
+<text x="200" y="127" font-size="11" text-anchor="end" fill="#666666">JavaScript</text>
+<path fill="#257de0" d="M210,104 h405.7 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-405.7 z"/>
+<text x="624.7" y="113.5" font-size="11" font-weight="600" fill="#191919">97.3%</text>
+<path fill="#a3a3a3" d="M210,117 h69.7 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-69.7 z"/>
+<text x="288.7" y="126.5" font-size="11" fill="#191919">17.3%</text>
+<text x="200" y="148" font-size="12.5" text-anchor="end" fill="#191919">httpx</text>
+<text x="200" y="161" font-size="11" text-anchor="end" fill="#666666">Python</text>
+<path fill="#257de0" d="M210,138 h405.7 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-405.7 z"/>
+<text x="624.7" y="147.5" font-size="11" font-weight="600" fill="#191919">97.3%</text>
+<path fill="#a3a3a3" d="M210,151 h298.6 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-298.6 z"/>
+<text x="517.6" y="160.5" font-size="11" fill="#191919">71.8%</text>
+<text x="200" y="182" font-size="12.5" text-anchor="end" fill="#191919">rich</text>
+<text x="200" y="195" font-size="11" text-anchor="end" fill="#666666">Python</text>
+<path fill="#257de0" d="M210,172 h394.3 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-394.3 z"/>
+<text x="613.3" y="181.5" font-size="11" font-weight="600" fill="#191919">94.6%</text>
+<path fill="#a3a3a3" d="M210,185 h304.9 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-304.9 z"/>
+<text x="523.9" y="194.5" font-size="11" fill="#191919">73.3%</text>
+<text x="200" y="216" font-size="12.5" text-anchor="end" fill="#191919">cobra</text>
+<text x="200" y="229" font-size="11" text-anchor="end" fill="#666666">Go</text>
+<path fill="#257de0" d="M210,206 h393.1 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-393.1 z"/>
+<text x="612.1" y="215.5" font-size="11" font-weight="600" fill="#191919">94.3%</text>
+<path fill="#a3a3a3" d="M210,219 h372.5 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-372.5 z"/>
+<text x="591.5" y="228.5" font-size="11" fill="#191919">89.4%</text>
+<text x="200" y="250" font-size="12.5" text-anchor="end" fill="#191919">monolog</text>
+<text x="200" y="263" font-size="11" text-anchor="end" fill="#666666">PHP</text>
+<path fill="#257de0" d="M210,240 h388.9 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-388.9 z"/>
+<text x="607.9" y="249.5" font-size="11" font-weight="600" fill="#191919">93.3%</text>
+<path fill="#a3a3a3" d="M210,253 h254.9 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-254.9 z"/>
+<text x="473.9" y="262.5" font-size="11" fill="#191919">61.4%</text>
+<text x="200" y="284" font-size="12.5" text-anchor="end" fill="#191919">Slim</text>
+<text x="200" y="297" font-size="11" text-anchor="end" fill="#666666">PHP</text>
+<path fill="#257de0" d="M210,274 h382.1 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-382.1 z"/>
+<text x="601.1" y="283.5" font-size="11" font-weight="600" fill="#191919">91.7%</text>
+<path fill="#a3a3a3" d="M210,287 h169.2 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-169.2 z"/>
+<text x="388.2" y="296.5" font-size="11" fill="#191919">41.0%</text>
+<text x="200" y="318" font-size="12.5" text-anchor="end" fill="#191919">axios</text>
+<text x="200" y="331" font-size="11" text-anchor="end" fill="#666666">JavaScript</text>
+<path fill="#257de0" d="M210,308 h371.6 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-371.6 z"/>
+<text x="590.6" y="317.5" font-size="11" font-weight="600" fill="#191919">89.2%</text>
+<path fill="#a3a3a3" d="M210,321 h251.5 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-251.5 z"/>
+<text x="470.5" y="330.5" font-size="11" fill="#191919">60.6%</text>
+<text x="200" y="352" font-size="12.5" text-anchor="end" fill="#191919">chi</text>
+<text x="200" y="365" font-size="11" text-anchor="end" fill="#666666">Go</text>
+<path fill="#257de0" d="M210,342 h366.2 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-366.2 z"/>
+<text x="585.2" y="351.5" font-size="11" font-weight="600" fill="#191919">87.9%</text>
+<path fill="#a3a3a3" d="M210,355 h193.1 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-193.1 z"/>
+<text x="412.1" y="364.5" font-size="11" fill="#191919">46.7%</text>
+<text x="200" y="386" font-size="12.5" text-anchor="end" fill="#191919">jsoup</text>
+<text x="200" y="399" font-size="11" text-anchor="end" fill="#666666">Java</text>
+<path fill="#257de0" d="M210,376 h365.3 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-365.3 z"/>
+<text x="584.3" y="385.5" font-size="11" font-weight="600" fill="#191919">87.7%</text>
+<path fill="#a3a3a3" d="M210,389 h135.6 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-135.6 z"/>
+<text x="354.6" y="398.5" font-size="11" fill="#191919">33.0%</text>
+<text x="200" y="420" font-size="12.5" text-anchor="end" fill="#191919">Apache Commons Lang</text>
+<text x="200" y="433" font-size="11" text-anchor="end" fill="#666666">Java</text>
+<path fill="#257de0" d="M210,410 h362.4 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-362.4 z"/>
+<text x="581.4" y="419.5" font-size="11" font-weight="600" fill="#191919">87.0%</text>
+<path fill="#a3a3a3" d="M210,423 h200.3 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-200.3 z"/>
+<text x="419.3" y="432.5" font-size="11" fill="#191919">48.4%</text>
+<text x="200" y="454" font-size="12.5" text-anchor="end" fill="#191919">zod</text>
+<text x="200" y="467" font-size="11" text-anchor="end" fill="#666666">TypeScript</text>
+<path fill="#257de0" d="M210,444 h359.9 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-359.9 z"/>
+<text x="578.9" y="453.5" font-size="11" font-weight="600" fill="#191919">86.4%</text>
+<text x="216.0" y="466.5" font-size="11" fill="#191919">0.0%</text>
+<text x="200" y="488" font-size="12.5" text-anchor="end" fill="#191919">Flutter framework</text>
+<text x="200" y="501" font-size="11" text-anchor="end" fill="#666666">Dart</text>
+<path fill="#257de0" d="M210,478 h354.0 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-354.0 z"/>
+<text x="573.0" y="487.5" font-size="11" font-weight="600" fill="#191919">85.0%</text>
+<path fill="#a3a3a3" d="M210,491 h57.5 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-57.5 z"/>
+<text x="276.5" y="500.5" font-size="11" fill="#191919">14.4%</text>
+<text x="200" y="522" font-size="12.5" text-anchor="end" fill="#191919">Flutter app</text>
+<text x="200" y="535" font-size="11" text-anchor="end" fill="#666666">Dart</text>
+<path fill="#257de0" d="M210,512 h352.7 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-352.7 z"/>
+<text x="571.7" y="521.5" font-size="11" font-weight="600" fill="#191919">84.7%</text>
+<path fill="#a3a3a3" d="M210,525 h137.3 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-137.3 z"/>
+<text x="356.3" y="534.5" font-size="11" fill="#191919">33.4%</text>
+<text x="200" y="556" font-size="12.5" text-anchor="end" fill="#191919">hono</text>
+<text x="200" y="569" font-size="11" text-anchor="end" fill="#666666">TypeScript</text>
+<path fill="#257de0" d="M210,546 h336.8 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-336.8 z"/>
+<text x="555.8" y="555.5" font-size="11" font-weight="600" fill="#191919">80.9%</text>
+<path fill="#a3a3a3" d="M210,559 h190.6 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-190.6 z"/>
+<text x="409.6" y="568.5" font-size="11" fill="#191919">46.1%</text>
+<text x="200" y="590" font-size="12.5" text-anchor="end" fill="#191919">Alamofire</text>
+<text x="200" y="603" font-size="11" text-anchor="end" fill="#666666">Swift</text>
+<path fill="#257de0" d="M210,580 h231.4 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-231.4 z"/>
+<text x="450.4" y="589.5" font-size="11" font-weight="600" fill="#191919">55.8%</text>
+<path fill="#a3a3a3" d="M210,593 h215.0 a3,3 0 0 1 3,3 v5 a3,3 0 0 1 -3,3 h-215.0 z"/>
+<text x="434.0" y="602.5" font-size="11" fill="#191919">51.9%</text>
+<text x="24" y="654" font-size="12" fill="#666666">code-graph has no wrong certain edge in any project; searching by name proposes up to 25 candidates per call.</text>
+</svg>

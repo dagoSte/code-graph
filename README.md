@@ -470,6 +470,11 @@ How to read an edge:
 
 code-graph is clearly better than searching by name, that is ctags and the repo maps agents use today. It is never wrong when it is certain and, in most projects, it is certain for more than 80% of the calls. Searching by name finds the right function among a list of up to 25 candidates per call.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/name-search-dark.svg">
+  <img src="docs/images/name-search-light.svg" alt="One right answer per call: code-graph's certain edge is right for 55.8% to 97.3% of the calls in each of 15 projects, against 0% to 89.4% for searching by name proposing only the right function">
+</picture>
+
 On the same calls and the same compiler answers as the table above, the name rule proposes every project function, method or class with the called name. **Bold** marks the better value of each pair.
 
 | Project | Name: right one among candidates | code-graph: right one linked | Name: only the right one | code-graph: certain (`high`) | Name: candidates per call | code-graph: wrong certain edges |

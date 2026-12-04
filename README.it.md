@@ -470,6 +470,11 @@ Come leggere un arco:
 
 code-graph è nettamente migliore della ricerca per nome, cioè di ctags e delle repo map che gli agenti usano oggi. Non sbaglia mai quando è certo e, nella maggior parte dei progetti, è certo in più dell'80% delle chiamate. Il nome invece trova la funzione giusta in mezzo a una lista che arriva a 25 candidati per chiamata.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/name-search-dark.svg">
+  <img src="docs/images/name-search-light.svg" alt="Una sola risposta giusta per chiamata: il collegamento certo di code-graph è giusto per il 55,8–97,3% delle chiamate in ciascuno dei 15 progetti, contro lo 0–89,4% della ricerca per nome che propone solo la funzione giusta">
+</picture>
+
 Sulle stesse chiamate e con le stesse risposte del compilatore della tabella sopra, la regola del nome propone ogni funzione, metodo o classe del progetto con il nome chiamato. Il **grassetto** indica il valore migliore di ogni coppia.
 
 | Progetto | Nome: giusta tra i candidati | code-graph: giusta collegata | Nome: solo quella giusta | code-graph: certa (`high`) | Nome: candidati per chiamata | code-graph: certi sbagliati |
