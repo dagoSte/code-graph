@@ -432,7 +432,7 @@ Each language has a written contract: what is resolved, and where the analysis d
 | Python | Imports and re-exports, typed receivers, callbacks and decorators, modules loaded with `importlib`/`runpy`, FastAPI/Flask routes | [LANGUAGES](docs/LANGUAGES.md) |
 | JavaScript / TypeScript | ES and CommonJS modules, barrels, `tsconfig` paths, workspace packages, JSX components | [LANGUAGES](docs/LANGUAGES.md) |
 | PHP | Namespaces, function and class imports, callbacks, WordPress hooks | [LANGUAGES](docs/LANGUAGES.md) |
-| Go | Package/import calls; receivers typed from declarations, call results, fields and `range`, with block scopes; promoted methods; interfaces as medium; build variants abstain | [GO](docs/GO.md) |
+| Go | Package/import calls; receivers typed from declarations, call results, fields and `range`, with block scopes; promoted methods; interfaces as medium; platform-dependent build variants abstain | [GO](docs/GO.md) |
 | Dart | Libraries, parts, exports, local `package:` imports; calls on typed objects, constructors, Flutter `widget`, Riverpod providers | [DART](docs/DART.md) |
 | Java | Packages, imports and modules (tests reach main code); calls on typed objects, inheritance, overloads with Java's three phases, generics, overrides as medium | [JAVA](docs/JAVA.md) |
 | Swift | Types and extensions across a module; calls on typed objects, overloads by argument labels, protocols and overrides as medium; newer syntax (`@unchecked`, `any`, `#if` in types) read | [SWIFT](docs/SWIFT.md) |
@@ -451,7 +451,7 @@ were compared with what the compiler itself binds, call by call, on real project
 | Dart | a Flutter app with Riverpod and Drift, 225 files, against the Dart analyzer | 98.7% | 84.7% | 0 of 2,998 | generic inference (`List<T>.where((r) => r.x())`), `dynamic` |
 | Dart | the Flutter framework, 2,900 files | 88.8% | 85.0% | 0 of 182,065 | generic inference, dot shorthands (`.circular(8)`: the type comes from the context), 12 files the parser cannot read, `icons.dart` over 1 MB |
 | Swift | Alamofire, 41 files, against `swiftc` | 84.5% | 56.2% | 0 of 687 | closures passed to generic parameters, `.member` shorthands, generic results |
-| Go | go-chi/chi and spf13/cobra with tests, against `go/types` | 96.2% / 94.3% | 86.8% / 94.3% | 0 of 3,246 | function values, map and channel elements, generic results |
+| Go | go-chi/chi and spf13/cobra with tests, against `go/types` | 97.4% / 94.3% | 87.9% / 94.3% | 0 of 3,262 | function values, map and channel elements, generic results |
 | TypeScript | hono and zod with tests, against `tsc` | 87.9% / 87.1% | 80.9% / 86.4% | 0 of 10,707 | callback parameters typed by inference (`app.get('/', (c) => c.text())`), results of generic functions |
 | Python | rich and httpx with tests, against mypy | 94.6% / 97.3% | 94.6% / 97.3% | 0 of 5,698 | generic containers, module constants, values without a declared return type |
 | PHP | monolog and Slim with tests, against PHPStan | 94.4% / 97.5% | 93.3% / 91.7% | 0 of 4,877 | methods narrowed by `instanceof` to a sub-interface, values typed only by PHPDoc |

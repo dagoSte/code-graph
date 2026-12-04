@@ -11,7 +11,7 @@ ROWS = [  # language, project, share of the calls the compiler binds to project 
     ('Java', 'jsoup', 99.1),
     ('Dart', 'Flutter app', 98.7),
     ('Dart', 'Flutter framework', 88.8),
-    ('Go', 'chi', 96.2),
+    ('Go', 'chi', 97.4),
     ('Go', 'cobra', 94.3),
     ('Swift', 'Alamofire', 84.5),
     ('Python', 'rich', 94.6),

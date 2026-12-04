@@ -55,6 +55,17 @@ class Go(unittest.TestCase):
         shutil.copytree(REPO / 'tests/fixtures/go/basic', self.root, dirs_exist_ok=True)
         self.index()
 
+    def test_build_lines_that_hold_on_every_platform_keep_the_file(self):
+        self.put('go.mod', 'module example.com/app\n\ngo 1.22\n')
+        self.put('leaf.go', 'package app\n\nfunc Leaf() int { return 1 }\n')
+        self.put('portable.go', '//go:build !tinygo && go1.21\n\npackage app\n\nfunc Portable() int { return Leaf() }\n')
+        self.put('linux.go', '//go:build linux\n\npackage app\n\nfunc OnLinux() int { return Leaf() }\n')
+        self.put('ignored.go', '//go:build ignore\n\npackage app\n\nfunc Ignored() int { return Leaf() }\n')
+        self.index()
+        self.assertEqual(self.targets('Portable'), {('leaf.go', 'Leaf')})
+        self.assertEqual(self.targets('OnLinux'), set())   # depends on the platform: still left out
+        self.assertEqual(self.targets('Ignored'), set())   # a custom tag is off in a normal build
+
     def test_package_functions_import_alias_and_receiver_across_files(self):
         self.basic()
         self.assertEqual(self.targets('Run'), {('app.go','helper'),('app.go','after'),

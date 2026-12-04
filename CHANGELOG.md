@@ -17,7 +17,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
   | Java | Apache Commons Lang, jsoup (javac) | 99.0%, 99.1% |
   | Dart | a Flutter app, the Flutter framework (Dart analyzer) | 98.7%, 88.8% |
   | JavaScript | express, axios (`tsc --checkJs`) | 97.6%, 90.2% |
-  | Go | chi, cobra (go/types) | 96.2%, 94.3% |
+  | Go | chi, cobra (go/types) | 97.4%, 94.3% |
   | Python | rich, httpx (mypy) | 94.6%, 97.3% |
   | PHP | monolog, Slim (PHPStan) | 94.4%, 97.5% |
   | Swift | Alamofire (swiftc) | 84.5% |
@@ -46,6 +46,8 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **A JS/TS function imported by name is certain** when the file the import names declares it (`import { cache }
   from '.'`; through `export *` barrels it stays medium), and **a property read through a getter has its declared type** (`c.req.param()` with
   `get req(): HonoRequest`).
+- **Go files whose `//go:build` line holds on every platform are read** (`!tinygo`, `!purego`, `go1.21`);
+  platform-dependent ones still abstain.
 - **A Python class or function imported from the module that declares it is certain**: `from .style import
   Style` then `Style(...)` is a high edge (a `try`/`except ImportError` alternative keeps it medium).
 - **Members of a default-exported object are certain**: with `export default { isPlainObject, merge }`,
@@ -74,7 +76,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Source folders named `storage`, `cache`, `build`, `dist`, `coverage` or `env`** are indexed inside
   `lib`, `src`, `Sources`, `pkg`, `internal` or `test(s)`; at the project root they are still skipped.
 - **The READMEs** show what each language links and how to read `high`, `medium` and unlinked calls.
-  Index format 1.8.0: existing indexes are rebuilt.
+  Index format 1.8.1: existing indexes are rebuilt.
 
 **1.9.0 — locate, readable answers, Django scale, a full guide and field fixes**
 

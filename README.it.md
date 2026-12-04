@@ -432,7 +432,7 @@ Ogni linguaggio ha un contratto scritto: cosa viene risolto e dove l’analisi s
 | Python | Import e riesportazioni, ricevitori tipizzati, callback e decoratori, moduli caricati con `importlib`/`runpy`, route FastAPI/Flask | [LANGUAGES](docs/LANGUAGES.md) |
 | JavaScript / TypeScript | Moduli ES e CommonJS, barrel, path di `tsconfig`, pacchetti workspace, componenti JSX | [LANGUAGES](docs/LANGUAGES.md) |
 | PHP | Namespace, import di funzioni e classi, callback, hook WordPress | [LANGUAGES](docs/LANGUAGES.md) |
-| Go | Chiamate fra package e import; ricevitori tipati da dichiarazioni, risultati di chiamate, campi e `range`, con visibilità per blocco; metodi promossi; interfacce come medium; le varianti di build si astengono | [GO](docs/GO.md) |
+| Go | Chiamate fra package e import; ricevitori tipati da dichiarazioni, risultati di chiamate, campi e `range`, con visibilità per blocco; metodi promossi; interfacce come medium; le varianti di build legate alla piattaforma si astengono | [GO](docs/GO.md) |
 | Dart | Librerie, part, export, import `package:` locali; chiamate su oggetti tipati, costruttori, `widget` di Flutter, provider Riverpod | [DART](docs/DART.md) |
 | Java | Package, import e moduli (i test raggiungono il codice principale); chiamate su oggetti tipati, ereditarietà, overload con le tre fasi di Java, generici, override come medium | [JAVA](docs/JAVA.md) |
 | Swift | Tipi ed estensioni dell'intero modulo; chiamate su oggetti tipati, overload scelti dalle etichette, protocolli e override come medium; sintassi recente (`@unchecked`, `any`, `#if` nei tipi) letta | [SWIFT](docs/SWIFT.md) |
@@ -451,7 +451,7 @@ sono stati confrontati, chiamata per chiamata e su progetti reali, con ciò che 
 | Dart | un'app Flutter con Riverpod e Drift, 225 file, contro l'analizzatore Dart | 98,7% | 84,7% | 0 su 2.998 | inferenza dei generici (`List<T>.where((r) => r.x())`), `dynamic` |
 | Dart | il framework Flutter, 2.900 file | 88,8% | 85,0% | 0 su 182.065 | inferenza dei generici, scorciatoie col punto (`.circular(8)`: il tipo viene dal contesto), 12 file che il parser non legge, `icons.dart` oltre 1 MB |
 | Swift | Alamofire, 41 file, contro `swiftc` | 84,5% | 56,2% | 0 su 687 | closure passate a parametri generici, scorciatoie `.membro`, risultati generici |
-| Go | go-chi/chi e spf13/cobra con i test, contro `go/types` | 96,2% / 94,3% | 86,8% / 94,3% | 0 su 3.246 | valori funzione, elementi di map e channel, risultati generici |
+| Go | go-chi/chi e spf13/cobra con i test, contro `go/types` | 97,4% / 94,3% | 87,9% / 94,3% | 0 su 3.262 | valori funzione, elementi di map e channel, risultati generici |
 | TypeScript | hono e zod con i test, contro `tsc` | 87,9% / 87,1% | 80,9% / 86,4% | 0 su 10.707 | parametri delle callback tipati per inferenza (`app.get('/', (c) => c.text())`), risultati di funzioni generiche |
 | Python | rich e httpx con i test, contro mypy | 94,6% / 97,3% | 94,6% / 97,3% | 0 su 5.698 | contenitori generici, costanti di modulo, valori senza tipo di ritorno dichiarato |
 | PHP | monolog e Slim con i test, contro PHPStan | 94,4% / 97,5% | 93,3% / 91,7% | 0 su 4.877 | metodi ristretti da `instanceof` a una sotto-interfaccia, valori tipati solo dal PHPDoc |

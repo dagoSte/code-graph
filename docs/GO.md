@@ -50,8 +50,11 @@ whole-language support. Indexing never runs Go, downloads modules or invokes a c
   conversion/call syntax can remain an unresolved callsite; it never becomes a constructor.
   Call-head names and receivers longer than the 160-character diagnostic fields stay
   unresolved; their clipped text cannot select another symbol.
-- Build constraints and OS/architecture suffixes are not evaluated. Such files remain
-  searchable but neither their calls nor declarations supply resolved targets.
+- A `//go:build` line that holds on every platform under the standard toolchain with no
+  extra tags (`!tinygo`, `!purego`, `go1.21`) keeps the file. One that depends on GOOS,
+  GOARCH, `unix` or `cgo`, a false one (`ignore`), an old `// +build` line alone and
+  OS/architecture filename suffixes exclude it: such files remain searchable but neither
+  their calls nor declarations supply resolved targets.
   The same applies to dot/underscore filenames, cgo and `go:linkname` files.
   Partial syntax and ambiguous declarations also abstain. No same-name interface-to-
   implementation guesses or package-wide low-confidence fallback.
@@ -72,7 +75,7 @@ code-graph's edge at the same line and name.
 
 | Project | Calls the type checker binds to the module | Found | Found with high confidence | Wrong high edges |
 |---|---:|---:|---:|---:|
-| go-chi/chi (with tests) | 1,359 | 96.2% | 86.8% | 0 of 1,179 |
+| go-chi/chi (with tests) | 1,359 | 97.4% | 87.9% | 0 of 1,195 |
 | spf13/cobra (with tests) | 2,191 | 94.3% | 94.3% | 0 of 2,067 |
 
 No high edge lands on a call the type checker binds outside the module. What is missed is mostly

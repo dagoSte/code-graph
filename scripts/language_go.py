@@ -14,6 +14,50 @@ PLATFORMS = set('aix android darwin dragonfly freebsd hurd illumos ios js linux 
                 '386 amd64 amd64p32 arm arm64 loong64 mips mipsle mips64 mips64le ppc64 ppc64le riscv64 s390x sparc64 wasm'.split())
 
 
+
+def build_holds(expression):
+    """A `//go:build` expression under the standard toolchain with no extra tags: True or False when that is
+    fixed, None when it depends on the platform (GOOS, GOARCH, unix, cgo) or cannot be read."""
+    tokens = re.findall(r'!|&&|\|\||\(|\)|[A-Za-z0-9_.]+|\S', expression)
+    position = 0
+    def atom():
+        nonlocal position
+        if position >= len(tokens):
+            raise ValueError
+        token = tokens[position]; position += 1
+        if token == '!':
+            value = atom()
+            return None if value is None else not value
+        if token == '(':
+            value = either()
+            if position >= len(tokens) or tokens[position] != ')':
+                raise ValueError
+            position += 1
+            return value
+        if not re.fullmatch(r'[A-Za-z0-9_.]+', token):
+            raise ValueError
+        if token in PLATFORMS or token in ('unix', 'cgo', 'gc', 'gccgo'):
+            return None
+        return bool(re.fullmatch(r'go1(\.\d+)?', token))   # release tags hold; custom tags are off
+    def both():
+        nonlocal position
+        values = [atom()]
+        while position < len(tokens) and tokens[position] == '&&':
+            position += 1; values.append(atom())
+        return False if False in values else (None if None in values else True)
+    def either():
+        nonlocal position
+        values = [both()]
+        while position < len(tokens) and tokens[position] == '||':
+            position += 1; values.append(both())
+        return True if True in values else (None if None in values else False)
+    try:
+        value = either()
+    except ValueError:
+        return None
+    return value if position == len(tokens) else None
+
+
 def nodes(root):
     pending = [root] if root is not None else []
     while pending:
@@ -313,10 +357,16 @@ def extract(ex, root):
             ex.imports.append((path or txt(node.child_by_field_name('path')), alias, node.start_point[0]+1))
     filename = posixpath.basename(ex.source_path or '')[:-3].removesuffix('_test')
     parts = filename.split('_')
+    # A `//go:build` line that holds whatever the platform (`!tinygo`, `!purego`, `go1.21`) keeps the file;
+    # one that depends on the platform, an old `// +build` line or a go:linkname excludes it.
+    directives = [txt(n) for n in root.named_children if n.type == 'comment'
+                  and re.match(r'//\s*(?:go:build|\+build|go:linkname)\b', txt(n))]
+    if any(re.match(r'//go:build\s', d) for d in directives):   # go:build wins over the old `// +build` lines
+        directives = [d for d in directives if not re.match(r'//\s*\+build\b', d)]
+    constrained = any(not re.match(r'//go:build\s', d) or build_holds(d.split(None, 1)[1] if ' ' in d else '') is not True
+                      for d in directives)
     conditional = ((len(parts) > 1 and parts[-1] in PLATFORMS) or filename.startswith(('_', '.'))
-                   or any(path == 'C' for path, _ in imports)
-                   or any(n.type == 'comment' and re.match(r'//\s*(?:go:build|\+build|go:linkname)\b', txt(n))
-                          for n in root.named_children))
+                   or any(path == 'C' for path, _ in imports) or constrained)
     observe(module, 'file', root, dict(package=package, imports=imports,
                                      excluded=bool(conditional or root.has_error or not package)))
     module_blocked = set()
