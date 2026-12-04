@@ -465,6 +465,40 @@ Come leggere un arco:
 - **`medium`**: uno di più candidati, tutti elencati: gli override di un metodo (a runtime decide l'oggetto), gli overload quando il tipo di un argomento è ignoto, un tipo trovato in un altro modulo.
 - **scollegata**: l'analisi non ha potuto stabilirlo. `cg index` e `cg stats` contano, per linguaggio, le chiamate che usano il nome di una funzione del progetto ma non hanno archi; `impact` e `callers` le elencano per file e riga. Le chiamate su valori di un tipo esterno (`List`, `BuildContext`, `String`) sono contate a parte come esterne: escono dal progetto. Anche le chiamate scollegate nei file generati (`*.g.dart`, `Code generated ... DO NOT EDIT`) sono contate a parte.
 
+<a id="name-search"></a>
+### Confronto con la ricerca per nome
+
+code-graph è nettamente migliore della ricerca per nome, cioè di ctags e delle repo map che gli agenti usano oggi. Non sbaglia mai quando è certo e, nella maggior parte dei progetti, è certo in più dell'80% delle chiamate. Il nome invece trova la funzione giusta in mezzo a una lista che arriva a 25 candidati per chiamata.
+
+Sulle stesse chiamate e con le stesse risposte del compilatore della tabella sopra, la regola del nome propone ogni funzione, metodo o classe del progetto con il nome chiamato. Il **grassetto** indica il valore migliore di ogni coppia.
+
+| Progetto | Nome: giusta tra i candidati | code-graph: giusta collegata | Nome: solo quella giusta | code-graph: certa (`high`) | Nome: candidati per chiamata | code-graph: certi sbagliati |
+|---|---:|---:|---:|---:|---:|---:|
+| Apache Commons Lang (Java) | 91,2% | **99,2%** | 48,4% | **87,0%** | 19,9 | **0** |
+| jsoup (Java) | 94,4% | **99,2%** | 33,0% | **87,7%** | 7,2 | **0** |
+| Flutter app (Dart) | **100,0%** | 98,7% | 33,4% | **84,7%** | 3,5 | **0** |
+| Flutter framework (Dart) | **95,6%** | 88,8% | 14,4% | **85,0%** | 25,4 | **0** |
+| express (JavaScript) | 37,0% | **97,6%** | 17,3% | **97,3%** | 1,9 | **0** |
+| axios (JavaScript) | **95,7%** | 90,2% | 60,6% | **89,2%** | 2,9 | **0** |
+| hono (TypeScript) | **98,3%** | 87,9% | 46,1% | **80,9%** | 5,2 | **0** |
+| zod (TypeScript) | 65,8% | **87,1%** | 0,0% | **86,4%** | 3,1 | **0** |
+| Slim (PHP) | **98,5%** | 97,5% | 41,0% | **91,7%** | 3,3 | **0** |
+| monolog (PHP) | 93,8% | **94,4%** | 61,4% | **93,3%** | 6,9 | **0** |
+| chi (Go) | **100,0%** | 97,4% | 46,7% | **87,9%** | 1,9 | **0** |
+| cobra (Go) | **100,0%** | 94,3% | 89,4% | **94,3%** | 1,1 | **0** |
+| httpx (Python) | **99,1%** | 97,3% | 71,8% | **97,3%** | 2,9 | **0** |
+| rich (Python) | **99,5%** | 94,6% | 73,3% | **94,6%** | 3,2 | **0** |
+| Alamofire (Swift) | **98,1%** | 84,5% | 51,9% | **55,8%** | 19,7 | **0** |
+
+**Confronto finale:**
+
+- **Una risposta certa, e giusta:** vince code-graph in **15 progetti su 15** (dal 55,8% al 97,3% delle chiamate, contro lo 0–89,4% del nome).
+- **Risposte certe sbagliate:** **nessuna** per code-graph, in nessun progetto. La ricerca per nome mette almeno una funzione sbagliata nella lista per il 10,6–88,3% delle chiamate.
+- **La funzione giusta da qualche parte in una lista:** il nome la trova più spesso in 10 progetti su 15, al prezzo di 1,1–25,4 candidati per chiamata. Dove il nome chiamato è diverso dalla definizione, code-graph la trova e il nome no: `express()` porta a `createApplication` (97,6% contro 37,0%), `z.string()` porta a `ZodString.create` (zod: 87,1% contro 65,8%).
+- Gli strumenti che compilano il progetto (indicizzatori SCIP, language server) danno le risposte del compilatore stesso, al prezzo di una build, delle dipendenze installate e di un server per linguaggio; a code-graph non serve nulla di questo.
+
+Misurato il 4 dicembre 2026 con [`benchmarks/name_search.py`](benchmarks/name_search.py); risultati in [`benchmarks/name-search-comparison.json`](benchmarks/name-search-comparison.json).
+
 <a id="limits"></a>
 ## Limiti
 

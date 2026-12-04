@@ -6,6 +6,9 @@ reviewed before the first commit; Git history starts with 1.1.1.
 
 **Unreleased — calls on objects in all eight languages, measured against their compilers; Flutter across languages**
 
+- **Compared with searching by name** (ctags, repo maps) on the same compiler answers: code-graph gives
+  the one right target with certainty in all 15 measured projects, never a wrong certain edge; the name rule
+  proposes up to 25 candidates per call ([README](README.md#name-search), `benchmarks/name_search.py`).
 - **Calls on objects.** Receivers and arguments are typed from parameters, locals, fields, constructors,
   casts, loop variables and declared return types, through inheritance, mixins, extensions, protocols,
   promoted and embedded members, with overloads chosen as the compiler chooses them (Java's three

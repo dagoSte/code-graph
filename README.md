@@ -465,6 +465,40 @@ How to read an edge:
 - **`medium`**: one of several candidates, all listed: overrides of a method (the object decides at run time), overloads when an argument type is unknown, a type found in another module.
 - **unlinked**: the analysis could not tell. `cg index` and `cg stats` count, per language, the calls that use the name of a project function but have no edge; `impact` and `callers` list them by file and line. Calls on values of an outside type (`List`, `BuildContext`, `String`) are counted apart as external: they leave the project. Unlinked calls in generated files (`*.g.dart`, `Code generated ... DO NOT EDIT`) are counted apart too.
 
+<a id="name-search"></a>
+### Compared with searching by name
+
+code-graph is clearly better than searching by name, that is ctags and the repo maps agents use today. It is never wrong when it is certain and, in most projects, it is certain for more than 80% of the calls. Searching by name finds the right function among a list of up to 25 candidates per call.
+
+On the same calls and the same compiler answers as the table above, the name rule proposes every project function, method or class with the called name. **Bold** marks the better value of each pair.
+
+| Project | Name: right one among candidates | code-graph: right one linked | Name: only the right one | code-graph: certain (`high`) | Name: candidates per call | code-graph: wrong certain edges |
+|---|---:|---:|---:|---:|---:|---:|
+| Apache Commons Lang (Java) | 91.2% | **99.2%** | 48.4% | **87.0%** | 19.9 | **0** |
+| jsoup (Java) | 94.4% | **99.2%** | 33.0% | **87.7%** | 7.2 | **0** |
+| Flutter app (Dart) | **100.0%** | 98.7% | 33.4% | **84.7%** | 3.5 | **0** |
+| Flutter framework (Dart) | **95.6%** | 88.8% | 14.4% | **85.0%** | 25.4 | **0** |
+| express (JavaScript) | 37.0% | **97.6%** | 17.3% | **97.3%** | 1.9 | **0** |
+| axios (JavaScript) | **95.7%** | 90.2% | 60.6% | **89.2%** | 2.9 | **0** |
+| hono (TypeScript) | **98.3%** | 87.9% | 46.1% | **80.9%** | 5.2 | **0** |
+| zod (TypeScript) | 65.8% | **87.1%** | 0.0% | **86.4%** | 3.1 | **0** |
+| Slim (PHP) | **98.5%** | 97.5% | 41.0% | **91.7%** | 3.3 | **0** |
+| monolog (PHP) | 93.8% | **94.4%** | 61.4% | **93.3%** | 6.9 | **0** |
+| chi (Go) | **100.0%** | 97.4% | 46.7% | **87.9%** | 1.9 | **0** |
+| cobra (Go) | **100.0%** | 94.3% | 89.4% | **94.3%** | 1.1 | **0** |
+| httpx (Python) | **99.1%** | 97.3% | 71.8% | **97.3%** | 2.9 | **0** |
+| rich (Python) | **99.5%** | 94.6% | 73.3% | **94.6%** | 3.2 | **0** |
+| Alamofire (Swift) | **98.1%** | 84.5% | 51.9% | **55.8%** | 19.7 | **0** |
+
+**Final comparison:**
+
+- **One certain answer, and the right one:** code-graph wins in **15 of 15** projects (55.8% to 97.3% of the calls, against 0% to 89.4% for the name).
+- **Wrong certain answers:** **none** for code-graph in any project. Searching by name puts at least one wrong function in the list for 10.6% to 88.3% of the calls.
+- **The right function somewhere in a list:** the name finds it more often in 10 of 15 projects, at the price of 1.1 to 25.4 candidates per call. Where the called name differs from the definition, code-graph finds it and the name does not: `express()` reaches `createApplication` (97.6% against 37.0%), `z.string()` reaches `ZodString.create` (zod: 87.1% against 65.8%).
+- Tools that build the project (SCIP indexers, language servers) give the compiler's own answers, at the cost of a build, installed dependencies and a server per language; code-graph needs none of these.
+
+Measured on 4 December 2026 with [`benchmarks/name_search.py`](benchmarks/name_search.py); results in [`benchmarks/name-search-comparison.json`](benchmarks/name-search-comparison.json).
+
 <a id="limits"></a>
 ## Limits
 
