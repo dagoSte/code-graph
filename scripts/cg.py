@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.7.9"
+INDEX_VERSION = "1.8.0"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -3003,7 +3003,9 @@ def resolve(db):
                 # import { cache } from '.': one declaration in the very file the import names is the bound one
                 # (through `export *` barrels the shared-name check below still decides)
                 direct = [c for c in cands if file_of[c] in set(js.files(fid, binding[1]))] \
-                    if binding and fam(langs[fid]) == "js" else []
+                    if binding and fam(langs[fid]) == "js" else \
+                    [c for c in cands if file_of[c] in set(module_files(fid, binding[1]))] \
+                    if binding and langs[fid] == "python" and not others else []
                 im = direct if len(direct) == 1 and len(cands) == 1 else import_match(fid, cands, name)
                 if im:
                     targets, conf = im[:3], "high" if len(im) == 1 else "medium"

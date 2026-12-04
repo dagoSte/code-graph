@@ -46,6 +46,8 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **A JS/TS function imported by name is certain** when the file the import names declares it (`import { cache }
   from '.'`; through `export *` barrels it stays medium), and **a property read through a getter has its declared type** (`c.req.param()` with
   `get req(): HonoRequest`).
+- **A Python class or function imported from the module that declares it is certain**: `from .style import
+  Style` then `Style(...)` is a high edge (a `try`/`except ImportError` alternative keeps it medium).
 - **Members of a default-exported object are certain**: with `export default { isPlainObject, merge }`,
   `utils.isPlainObject()` reaches that function with a high edge.
 - **TypeScript results split over lines or declared by overloads keep their class**: `): ZodObject<` with its type arguments on the next lines
@@ -72,7 +74,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Source folders named `storage`, `cache`, `build`, `dist`, `coverage` or `env`** are indexed inside
   `lib`, `src`, `Sources`, `pkg`, `internal` or `test(s)`; at the project root they are still skipped.
 - **The READMEs** show what each language links and how to read `high`, `medium` and unlinked calls.
-  Index format 1.7.9: existing indexes are rebuilt.
+  Index format 1.8.0: existing indexes are rebuilt.
 
 **1.9.0 — locate, readable answers, Django scale, a full guide and field fixes**
 

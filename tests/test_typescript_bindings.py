@@ -60,6 +60,15 @@ class PythonBases(TypeScriptBindings):
         self.assertFalse({b for a, b, c in edges if a == 'Compat.__init__'})   # urllib's Request, not the project's
         self.assertEqual({b for a, b, c in edges if a == 'Fake.__init__'}, {'Mock.__init__'})   # re-exported by the package
 
+    def test_a_class_imported_from_its_own_module_is_certain(self):
+        edges = self.index({'pkg/__init__.py': '', 'pkg/style.py': 'class Style:\n    def __init__(self, color=None):\n        pass\n',
+                            'pkg/bar.py': 'from .style import Style\ndef bar():\n    return Style(color="red")\n',
+                            'pkg/compat.py': 'try:\n    from .style import Style\nexcept ImportError:\n    from .old import Style\n'
+                                             'def compat():\n    return Style()\n',
+                            'pkg/old.py': 'class Style:\n    def __init__(self):\n        pass\n'})
+        self.assertEqual({(b, c) for a, b, c in edges if a == 'bar'}, {('Style.__init__', 'high')})
+        self.assertEqual({c for a, b, c in edges if a == 'compat'}, {'medium'})   # either arm may bind it
+
     def test_objects_built_from_a_module_attribute_keep_their_class(self):
         edges = self.index({'pkg/__init__.py': 'from ._models import URL, Client\n',
                             'pkg/_models.py': 'class URL:\n    def join(self, p) -> "URL":\n        return self\n'
