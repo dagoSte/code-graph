@@ -475,31 +475,31 @@ code-graph è nettamente migliore della ricerca per nome, cioè di ctags e delle
   <img src="docs/images/name-search-light.svg" alt="Una sola risposta giusta per chiamata: il collegamento certo di code-graph è giusto per il 55,8–97,3% delle chiamate in ciascuno dei 15 progetti, contro lo 0–89,4% della ricerca per nome che propone solo la funzione giusta">
 </picture>
 
-Sulle stesse chiamate e con le stesse risposte del compilatore della tabella sopra, la regola del nome propone ogni funzione, metodo o classe del progetto con il nome chiamato. Il **grassetto** indica il valore migliore di ogni coppia.
+Sulle stesse chiamate e con le stesse risposte del compilatore della tabella sopra, la regola del nome propone ogni funzione, metodo o classe del progetto con il nome chiamato. 🟢 e il **grassetto** indicano il valore migliore di ogni coppia: le prime due colonne confrontano il trovare la funzione giusta in qualche modo, le due successive il darla come unica risposta certa.
 
 | Progetto | Nome: giusta tra i candidati | code-graph: giusta collegata | Nome: solo quella giusta | code-graph: certa (`high`) | Nome: candidati per chiamata | code-graph: certi sbagliati |
 |---|---:|---:|---:|---:|---:|---:|
-| Apache Commons Lang (Java) | 91,2% | **99,2%** | 48,4% | **87,0%** | 19,9 | **0** |
-| jsoup (Java) | 94,4% | **99,2%** | 33,0% | **87,7%** | 7,2 | **0** |
-| Flutter app (Dart) | **100,0%** | 98,7% | 33,4% | **84,7%** | 3,5 | **0** |
-| Flutter framework (Dart) | **95,6%** | 88,8% | 14,4% | **85,0%** | 25,4 | **0** |
-| express (JavaScript) | 37,0% | **97,6%** | 17,3% | **97,3%** | 1,9 | **0** |
-| axios (JavaScript) | **95,7%** | 90,2% | 60,6% | **89,2%** | 2,9 | **0** |
-| hono (TypeScript) | **98,3%** | 87,9% | 46,1% | **80,9%** | 5,2 | **0** |
-| zod (TypeScript) | 65,8% | **87,1%** | 0,0% | **86,4%** | 3,1 | **0** |
-| Slim (PHP) | **98,5%** | 97,5% | 41,0% | **91,7%** | 3,3 | **0** |
-| monolog (PHP) | 93,8% | **94,4%** | 61,4% | **93,3%** | 6,9 | **0** |
-| chi (Go) | **100,0%** | 97,4% | 46,7% | **87,9%** | 1,9 | **0** |
-| cobra (Go) | **100,0%** | 94,3% | 89,4% | **94,3%** | 1,1 | **0** |
-| httpx (Python) | **99,1%** | 97,3% | 71,8% | **97,3%** | 2,9 | **0** |
-| rich (Python) | **99,5%** | 94,6% | 73,3% | **94,6%** | 3,2 | **0** |
-| Alamofire (Swift) | **98,1%** | 84,5% | 51,9% | **55,8%** | 19,7 | **0** |
+| Apache Commons Lang (Java) | 91,2% | 🟢 **99,2%** | 48,4% | 🟢 **87,0%** | 19,9 | 🟢 **0** |
+| jsoup (Java) | 94,4% | 🟢 **99,2%** | 33,0% | 🟢 **87,7%** | 7,2 | 🟢 **0** |
+| Flutter app (Dart) | 🟢 **100,0%** | 98,7% | 33,4% | 🟢 **84,7%** | 3,5 | 🟢 **0** |
+| Flutter framework (Dart) | 🟢 **95,6%** | 88,8% | 14,4% | 🟢 **85,0%** | 25,4 | 🟢 **0** |
+| express (JavaScript) | 37,0% | 🟢 **97,6%** | 17,3% | 🟢 **97,3%** | 1,9 | 🟢 **0** |
+| axios (JavaScript) | 🟢 **95,7%** | 90,2% | 60,6% | 🟢 **89,2%** | 2,9 | 🟢 **0** |
+| hono (TypeScript) | 🟢 **98,3%** | 87,9% | 46,1% | 🟢 **80,9%** | 5,2 | 🟢 **0** |
+| zod (TypeScript) | 65,8% | 🟢 **87,1%** | 0,0% | 🟢 **86,4%** | 3,1 | 🟢 **0** |
+| Slim (PHP) | 🟢 **98,5%** | 97,5% | 41,0% | 🟢 **91,7%** | 3,3 | 🟢 **0** |
+| monolog (PHP) | 93,8% | 🟢 **94,4%** | 61,4% | 🟢 **93,3%** | 6,9 | 🟢 **0** |
+| chi (Go) | 🟢 **100,0%** | 97,4% | 46,7% | 🟢 **87,9%** | 1,9 | 🟢 **0** |
+| cobra (Go) | 🟢 **100,0%** | 94,3% | 89,4% | 🟢 **94,3%** | 1,1 | 🟢 **0** |
+| httpx (Python) | 🟢 **99,1%** | 97,3% | 71,8% | 🟢 **97,3%** | 2,9 | 🟢 **0** |
+| rich (Python) | 🟢 **99,5%** | 94,6% | 73,3% | 🟢 **94,6%** | 3,2 | 🟢 **0** |
+| Alamofire (Swift) | 🟢 **98,1%** | 84,5% | 51,9% | 🟢 **55,8%** | 19,7 | 🟢 **0** |
 
 **Confronto finale:**
 
-- **Una risposta certa, e giusta:** vince code-graph in **15 progetti su 15** (dal 55,8% al 97,3% delle chiamate, contro lo 0–89,4% del nome).
+- **Una risposta certa, e giusta:** code-graph è avanti in **tutti i 15 progetti**, spesso di molto: express 97,3% contro 17,3%, il framework Flutter 85,0% contro 14,4%, zod 86,4% contro 0%. I più vicini sono cobra (94,3% contro 89,4%) e Alamofire (55,8% contro 51,9%).
 - **Risposte certe sbagliate:** **nessuna** per code-graph, in nessun progetto. La ricerca per nome mette almeno una funzione sbagliata nella lista per il 10,6–88,3% delle chiamate.
-- **La funzione giusta da qualche parte in una lista:** il nome la trova più spesso in 10 progetti su 15, al prezzo di 1,1–25,4 candidati per chiamata. Dove il nome chiamato è diverso dalla definizione, code-graph la trova e il nome no: `express()` porta a `createApplication` (97,6% contro 37,0%), `z.string()` porta a `ZodString.create` (zod: 87,1% contro 65,8%).
+- **La funzione giusta da qualche parte in una lista:** qui il nome è avanti in 10 progetti e code-graph in 5, al prezzo di 1,1–25,4 candidati per chiamata. Dove il nome chiamato è diverso dalla definizione, code-graph la trova e il nome no: `express()` porta a `createApplication` (97,6% contro 37,0%), `z.string()` porta a `ZodString.create` (zod: 87,1% contro 65,8%).
 - Gli strumenti che compilano il progetto (indicizzatori SCIP, language server) danno le risposte del compilatore stesso, al prezzo di una build, delle dipendenze installate e di un server per linguaggio; a code-graph non serve nulla di questo.
 
 Misurato il 4 dicembre 2026 con [`benchmarks/name_search.py`](benchmarks/name_search.py); risultati in [`benchmarks/name-search-comparison.json`](benchmarks/name-search-comparison.json).
