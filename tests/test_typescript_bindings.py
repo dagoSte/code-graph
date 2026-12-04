@@ -190,6 +190,18 @@ class SchemaBuilders(TypeScriptBindings):
         self.assertIn(('cache', 'high'), {(b, c) for a, b, c in edges if a == 'useCache'})
         self.assertIn(('HonoRequest.param', 'high'), {(b, c) for a, b, c in edges if a == 'handle'})
 
+    def test_multi_line_generic_results_and_overloads_keep_their_class(self):
+        edges = self.index({'src/s.ts': 'export class Effects<T> {\n  parse(x: unknown) { return x }\n}\n'
+                            'export class Obj<T> {\n'
+                            '  static create = <T>(shape: T): Obj<\n    T,\n    "strip"\n  > => new Obj<T>()\n'
+                            '  refine(check: (v: T) => boolean): Effects<this>;\n'
+                            '  refine(check: (v: T) => boolean, message: string): Effects<this>;\n'
+                            '  refine(check: (v: T) => boolean, message?: string): Effects<this> { return new Effects() }\n}\n',
+                            'src/use.ts': "import { Obj } from './s'\n"
+                            'export function run() {\n  const o = Obj.create({ a: 1 })\n  o.refine(() => true).parse(1)\n}\n'})
+        found = {(b, c) for a, b, c in edges if a == 'run'}
+        self.assertTrue({('Obj.refine', 'high'), ('Effects.parse', 'high')} <= found, found)
+
     def test_function_under_a_type_assertion_is_a_function(self):
         # the grammar reads some generic arrows (`= <T>(x: T) => x`) the same way: a type assertion around the function
         edges = self.index({'src/hooks.ts': "import { update } from './render'\n"

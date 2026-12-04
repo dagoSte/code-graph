@@ -452,7 +452,7 @@ sono stati confrontati, chiamata per chiamata e su progetti reali, con ciò che 
 | Dart | il framework Flutter, 2.900 file | 88,8% | 85,0% | 0 su 182.065 | inferenza dei generici, scorciatoie col punto (`.circular(8)`: il tipo viene dal contesto), 12 file che il parser non legge, `icons.dart` oltre 1 MB |
 | Swift | Alamofire, 41 file, contro `swiftc` | 84,5% | 56,2% | 0 su 687 | closure passate a parametri generici, scorciatoie `.membro`, risultati generici |
 | Go | go-chi/chi e spf13/cobra con i test, contro `go/types` | 96,2% / 94,3% | 86,8% / 94,3% | 0 su 3.246 | valori funzione, elementi di map e channel, risultati generici |
-| TypeScript | hono e zod con i test, contro `tsc` | 87,9% / 80,0% | 80,9% / 79,3% | 0 su 10.349 | parametri delle callback tipati per inferenza (`app.get('/', (c) => c.text())`), risultati di funzioni generiche |
+| TypeScript | hono e zod con i test, contro `tsc` | 87,9% / 87,1% | 80,9% / 86,4% | 0 su 10.707 | parametri delle callback tipati per inferenza (`app.get('/', (c) => c.text())`), risultati di funzioni generiche |
 | Python | rich e httpx con i test, contro mypy | 94,6% / 97,3% | 83,3% / 90,5% | 0 su 5.115 | contenitori generici, costanti di modulo, valori senza tipo di ritorno dichiarato |
 | PHP | monolog e Slim con i test, contro PHPStan | 94,4% / 97,5% | 93,3% / 91,7% | 0 su 4.877 | metodi ristretti da `instanceof` a una sotto-interfaccia, valori tipati solo dal PHPDoc |
 | JavaScript | express e axios con i test, contro `tsc --checkJs` | 97,6% / 90,2% | 97,3% / 82,7% | 0 su 4.124 | valori costruiti da factory e callback, oggetti estesi a runtime |

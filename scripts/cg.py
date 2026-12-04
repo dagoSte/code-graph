@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.7.7"
+INDEX_VERSION = "1.7.8"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -2616,7 +2616,7 @@ def resolve(db):
         if len(parts) != 1:
             return None
         text = parts[0].strip('"\'')
-        generic = re.fullmatch(r"([A-Za-z_][\w.]*)<.*>", text)
+        generic = re.fullmatch(r"([A-Za-z_][\w.]*)\s*<.*>", text, re.S)
         if generic and fam(langs[file_of[sid]]) == "js":
             text = generic.group(1)   # ZodObject<T, "strip">: an instance of the class ZodObject
         if not re.fullmatch(r"[A-Za-z_][\w.]*", text):
@@ -2661,6 +2661,10 @@ def resolve(db):
                     methods = [m for m in methods if m in js_getters]
                 if len(methods) == 1:
                     found = returned_class(methods[0], owner)
+                elif len(methods) > 1 and all(fam(langs[file_of[m]]) == "js" for m in methods):
+                    # TypeScript overload signatures: one class when every signature returns it
+                    results = {returned_class(m, owner) for m in methods}
+                    found = results.pop() if len(results) == 1 else None
             else:
                 ks, _ = class_targets(fid, body)
                 if len(ks) == 1:
