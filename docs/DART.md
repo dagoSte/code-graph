@@ -104,7 +104,7 @@ import changes the source hash; target changes/deletions trigger global resoluti
 No DB migration or dependency is introduced. Search and impact use existing APIs;
 `package:test` callback discovery is not implemented or inferred from names.
 
-## Measured against the Dart analyzer (2 December 2026)
+## Measured against the Dart analyzer (4 December 2026)
 
 The Dart analyzer (package `analyzer` 14.7, Dart 3.14) resolved every method call
 and constructor in two projects. Each analyzer target inside the project was compared
@@ -112,7 +112,7 @@ with code-graph's edge at the same line and name.
 
 | Project | Calls the analyzer resolves | Found | Found with high confidence | High edges wrong |
 |---|---:|---:|---:|---:|
-| Flutter app with Riverpod and Drift (201 files) | 2,879 | 98.7% | 83.0% | 0 of 2,391 |
+| Flutter app with Riverpod and Drift (225 files) | 3,540 | 98.7% | 84.7% | 0 of 2,998 |
 | Flutter framework `packages/flutter` (2,900 files) | 214,072 | 88.8% | 85.0% | 0 of 182,065 |
 
 Overridden members are medium (see Members above), so the high edges are the calls with one

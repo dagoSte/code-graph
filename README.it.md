@@ -448,7 +448,7 @@ sono stati confrontati, chiamata per chiamata e su progetti reali, con ciò che 
 |---|---|---:|---:|---:|---|
 | Java | Apache Commons Lang, 656 file, contro `javac` | 99,0% | 87,3% | 0 su 38.706 | parametri di lambda senza tipo, risultati generici dedotti dal contesto, riflessione |
 | Java | jsoup, 216 file, contro `javac` | 99,1% | 87,9% | 0 su 19.904 | come sopra |
-| Dart | un'app Flutter con Riverpod e Drift, 201 file, contro l'analizzatore Dart | 98,7% | 83,0% | 0 su 2.391 | inferenza dei generici (`List<T>.where((r) => r.x())`), `dynamic` |
+| Dart | un'app Flutter con Riverpod e Drift, 225 file, contro l'analizzatore Dart | 98,7% | 84,7% | 0 su 2.998 | inferenza dei generici (`List<T>.where((r) => r.x())`), `dynamic` |
 | Dart | il framework Flutter, 2.900 file | 88,8% | 85,0% | 0 su 182.065 | inferenza dei generici, scorciatoie col punto (`.circular(8)`: il tipo viene dal contesto), 12 file che il parser non legge, `icons.dart` oltre 1 MB |
 | Swift | Alamofire, 41 file, contro `swiftc` | 80,9% | 56,2% | 0 su 687 | parametri `$0` delle closure, scorciatoie `.membro`, risultati generici |
 | Go | go-chi/chi e spf13/cobra con i test, contro `go/types` | 96,2% / 94,3% | 86,8% / 94,3% | 0 su 3.246 | valori funzione, elementi di map e channel, risultati generici |
