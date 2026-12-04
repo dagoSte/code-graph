@@ -576,8 +576,8 @@ def shorthands(src, nullable=None):
         if c == b'?' and src[i+1:i+2] not in (b'.', b'?', b'[') and nullable is not None:
             k = i-1
             while k >= 0 and src[k:k+1] in (b' ', b'\t', b'\n', b'\r'): k -= 1
-            if src[k:k+1] in (b'[', b',', b'{') and (src[i+1:i+2].isalnum() or src[i+1:i+2] in (b'_', b'$', b'(')):
-                nullable.append(i)   # [a, ?b]: a null-aware element (Dart 3.8)
+            if src[k:k+1] in (b'[', b',', b'{', b':') and (src[i+1:i+2].isalnum() or src[i+1:i+2] in (b'_', b'$', b'(')):
+                nullable.append(i)   # [a, ?b], {'k': ?v}: a null-aware element or map value (Dart 3.8)
         if c == b'.' and src[i+1:i+2] != b'.' and (i == 0 or src[i-1:i] != b'.'):
             following = src[i+1:i+2]
             if following.isalpha() or following == b'_':
@@ -598,7 +598,7 @@ def shorthands(src, nullable=None):
 def prepare(src):
     """The source the parser reads, with two forms the pinned grammar lacks hidden and every byte kept in place:
     a dot shorthand's `.` becomes `$`, an identifier character, so `.circular(8)` parses as a call; the `?` of a
-    null-aware element (`[a, ?b]`) becomes a space. Returns (source, shorthand offsets), or (None, ()) when
+    null-aware element (`[a, ?b]`) or map value (`{'k': ?v}`) becomes a space. Returns (source, shorthand offsets), or (None, ()) when
     there is nothing to change."""
     nullable = []
     found = shorthands(src, nullable)
@@ -840,6 +840,8 @@ class DartLibraries:
         self.config=json.loads(row[0]) if row else dict(mode='files',packages={})
         self.paths=dict(db.execute("SELECT id,path FROM files WHERE lang='dart'"))
         self.by_path={path:fid for fid,path in self.paths.items()}
+        row=db.execute("SELECT v FROM meta WHERE k='large_files'").fetchone()
+        self.large=set(json.loads(row[0])) if row and row[0] else set()   # too large to read: exist, contents unknown
         self.files,self.scopes,self.facts={},{},{}
         for fid,owner,kind,value in db.execute("SELECT file_id,owner_id,kind,value FROM observations WHERE kind IN ('dart.file','dart.scope','dart.symbol')"):
             fact=json.loads(value)
@@ -914,7 +916,7 @@ class DartLibraries:
             if any((mode=='show' and name not in allowed) or (mode=='hide' and name in allowed) for mode,allowed in entry['filters']):continue
             target=None if entry['opaque'] or entry['path'] is None else self.uri_target(lib,entry['path'])
             if target=='external':continue
-            more=self.exported(target,name,seen) if target is not None else None
+            more=self.exported(target,name,seen) if isinstance(target,int) else None
             if more is None:unknown=True
             else:found+=more
         if found:return sorted(set(found))
@@ -946,6 +948,7 @@ class DartLibraries:
                 virtual=posixpath.normpath(posixpath.join('/'+posixpath.dirname(payload),path)).lstrip('/')
                 if posixpath.normpath(posixpath.join(directory,virtual))!=target:return None
         if target is None or target.startswith('../'):return None
+        if target not in self.by_path and target in self.large:return 'unread'
         return self.by_path.get(target)
 
     def imported(self,fid,name,prefix):
@@ -966,11 +969,14 @@ class DartLibraries:
             if entry['opaque']:unknown=True;continue
             target=self.uri_target(lib,entry['path'])
             if target=='external':continue
+            if target=='unread':unknown=True;continue   # like an unreadable library: a name found elsewhere wins
             if target is None:return []
             found=self.exported(target,name)
             if found is None:unknown=True;continue
-            identity=('package' if entry['path'].startswith('package:') else 'file',entry['path'] if entry['path'].startswith('package:') else self.paths[target])
-            candidates.update((identity,sid) for sid in found)
+            # One declaration re-exported by two package imports (material.dart and cupertino.dart both export
+            # widgets' Text) is one binding; through a package URI and a file URI it is two distinct libraries.
+            kind='package' if entry['path'].startswith('package:') else 'file'
+            candidates.update(((kind,self.symbols[sid][0]),sid) for sid in found)
         if unknown and not candidates:return []
         # A package URI and a file URI can denote distinct libraries at one path.
         return [sid for _,sid in sorted(candidates)] if not name.startswith('_') else []

@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 import runpy
 
 VERSION = "1.9.0"
-INDEX_VERSION = "1.7.4"
+INDEX_VERSION = "1.7.5"
 
 _LANGUAGE_REGISTRY = runpy.run_path(str(Path(__file__).with_name("language_adapters.py")))
 LANGUAGE_ADAPTERS = _LANGUAGE_REGISTRY["ADAPTERS"]
@@ -2277,6 +2277,7 @@ def cmd_index(a):
     row = db.execute("SELECT v FROM meta WHERE k='partial_paths'").fetchone()
     partial_paths = set(json.loads(row[0])) if row else set()
     seen, changed, skipped, failed = set(), 0, 0, []
+    large = []   # sources over MAX_BYTES: not read, but known to exist (an import of one is not a missing file)
     for position, rel in enumerate(files):
         if getattr(a, "progress", None):
             a.progress(dict(phase="indexing", completed=position, total=len(files), file=rel))
@@ -2285,6 +2286,7 @@ def cmd_index(a):
             st = full.stat()
             if st.st_size > MAX_BYTES:
                 skipped += 1
+                large.append(rel)
                 continue
             src = full.read_bytes()
         except (OSError, ValueError) as e:
@@ -2388,6 +2390,7 @@ def cmd_index(a):
         db.rollback()
         db.close()
         raise
+    db.execute("INSERT OR REPLACE INTO meta VALUES('large_files',?)", (json.dumps(sorted(large)),))
     nedges = resolve(db) if (changed or removed or rebuild or not db.execute("SELECT 1 FROM edges LIMIT 1").fetchone()) else None
     db.execute("INSERT OR REPLACE INTO meta VALUES('version',?)", (INDEX_VERSION,))
     final_configs=configuration_files(root)

@@ -15,7 +15,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
   | Language | Measured on | Calls found |
   |---|---|---:|
   | Java | Apache Commons Lang, jsoup (javac) | 99.0%, 99.1% |
-  | Dart | a Flutter app, the Flutter framework (Dart analyzer) | 98.7%, 76.3% |
+  | Dart | a Flutter app, the Flutter framework (Dart analyzer) | 98.7%, 88.8% |
   | JavaScript | express, axios (`tsc --checkJs`) | 97.6%, 90.2% |
   | Go | chi, cobra (go/types) | 96.2%, 94.3% |
   | Python | rich, httpx (mypy) | 94.6%, 97.3% |
@@ -32,6 +32,9 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Values returned by calls keep their class** in Python and TypeScript, also through `with X() as x`, through a
   method that returns `this` or a call on `this` without writing a type, and through a module member that is a
   class's static factory (`const stringType = ZodString.create`, exported as `string`: `z.string().min(2)`).
+- **Dart: one declaration exported by two imports is one binding**, so `Text(...)` in a file importing both
+  `material.dart` and `cupertino.dart` is linked; an imported file over 1 MB counts as unreadable, not missing;
+  null-aware map values (`{'k': ?v}`) are read.
 - **PHP values returned by calls keep their declared class**: `$d = $this->make()`, `Factory::create()` and
   chains through `: self`, `: static` or `: Foo` return types type their receivers; a chain split over lines
   places each call on the line of its method name.
@@ -59,7 +62,7 @@ reviewed before the first commit; Git history starts with 1.1.1.
 - **Source folders named `storage`, `cache`, `build`, `dist`, `coverage` or `env`** are indexed inside
   `lib`, `src`, `Sources`, `pkg`, `internal` or `test(s)`; at the project root they are still skipped.
 - **The READMEs** show what each language links and how to read `high`, `medium` and unlinked calls.
-  Index format 1.7.4: existing indexes are rebuilt.
+  Index format 1.7.5: existing indexes are rebuilt.
 
 **1.9.0 — locate, readable answers, Django scale, a full guide and field fixes**
 

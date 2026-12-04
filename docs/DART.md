@@ -66,7 +66,7 @@ network access or project execution.
   two forms the pinned grammar lacks, hidden from it with every byte in place: dot
   shorthands (`.circular(8)`, `const .all(8)`, `return .idle`, Dart 3.10), read as calls
   whose type comes from the context and therefore stay unlinked, and null-aware elements
-  (`[?a, ?b]`, Dart 3.8). The hidden form is used only when it makes the whole file
+  and map values (`[?a, ?b]`, `{'k': ?v}`, Dart 3.8). The hidden form is used only when it makes the whole file
   readable; strings, comments and `x!.y`, `a?.b`, `..` are left alone. `cg index` names the
   files that stay out.
   URI escapes, interpolation, query/fragment and encoded paths are not followed.
@@ -113,10 +113,12 @@ with code-graph's edge at the same line and name.
 | Project | Calls the analyzer resolves | Found | Found with high confidence | High edges wrong |
 |---|---:|---:|---:|---:|
 | Flutter app with Riverpod and Drift (201 files) | 2,879 | 98.7% | 83.0% | 0 of 2,391 |
-| Flutter framework `packages/flutter` (2,900 files) | 213,268 | 76.3% | 72.5% | 0 of 154,528 |
+| Flutter framework `packages/flutter` (2,900 files) | 214,072 | 88.8% | 85.0% | 0 of 182,065 |
 
 Overridden members are medium (see Members above), so the high edges are the calls with one
-possible target. In the framework, 17 files stay out because the parser cannot read them.
+possible target. In the framework, 12 files stay out because the parser cannot read them, and
+`icons.dart` (1.8 MB) because it is over the 1 MB limit: a library that imports it still resolves the
+names other imports bind, as when an imported file cannot be read.
 
 The comparison found four wrong rules before release, each now a test: a local
 function in another block hiding a global one, an unreadable mixin skipped in member
@@ -125,7 +127,7 @@ A receiver tested with `is`, `as` or a `switch` pattern in the function now gets
 edges: its static type can be a subtype there.
 
 Medium edges are the overrides a call can reach at run time; the analyzer reports only
-the static target, so they are counted apart. In the framework, 17 files stay out
+the static target, so they are counted apart. In the framework, 12 files stay out
 (`cg index` names them); most missed calls need generic inference (`Signal<T>.value`, `List<T>.where((r) => r.x())`)
 or getters returning generic types.
 

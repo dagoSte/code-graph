@@ -449,7 +449,7 @@ were compared with what the compiler itself binds, call by call, on real project
 | Java | Apache Commons Lang, 656 files, against `javac` | 99.0% | 87.3% | 0 of 38,706 | untyped lambda parameters, generic results inferred from the call's target, reflection |
 | Java | jsoup, 216 files, against `javac` | 99.1% | 87.9% | 0 of 19,904 | as above |
 | Dart | a Flutter app with Riverpod and Drift, 201 files, against the Dart analyzer | 98.7% | 83.0% | 0 of 2,391 | generic inference (`List<T>.where((r) => r.x())`), `dynamic` |
-| Dart | the Flutter framework, 2,900 files | 76.3% | 72.5% | 0 of 154,528 | generic inference, dot shorthands (`.circular(8)`: the type comes from the context), 17 files the parser cannot read |
+| Dart | the Flutter framework, 2,900 files | 88.8% | 85.0% | 0 of 182,065 | generic inference, dot shorthands (`.circular(8)`: the type comes from the context), 12 files the parser cannot read, `icons.dart` over 1 MB |
 | Swift | Alamofire, 41 files, against `swiftc` | 80.9% | 56.2% | 0 of 687 | `$0` closure parameters, `.member` shorthands, generic results |
 | Go | go-chi/chi and spf13/cobra with tests, against `go/types` | 96.2% / 94.3% | 86.8% / 94.3% | 0 of 3,246 | function values, map and channel elements, generic results |
 | TypeScript | hono and zod with tests, against `tsc` | 86.8% / 80.0% | 74.5% / 79.3% | 0 of 9,520 | callback parameters typed by inference (`app.get('/', (c) => c.text())`), results of generic functions |

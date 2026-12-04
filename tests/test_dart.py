@@ -431,6 +431,18 @@ class Dart(unittest.TestCase):
             loads=db.execute("SELECT count(*) FROM edges e JOIN calls c ON c.id=e.call_id WHERE c.name='load'").fetchone()[0]
         self.assertEqual(loads,2)
 
+    def test_shared_exports_large_imports_and_null_aware_map_values(self):
+        self.put('widgets.dart',"export 'text.dart';\n")
+        self.put('material.dart',"export 'text.dart';\n")
+        self.put('text.dart','class Text {\n  const Text(String s);\n}\n')
+        self.put('huge.dart','class Huge {}\n' + '// padding\n' * 100_000)
+        self.put('screen.dart',"import 'widgets.dart';\nimport 'material.dart';\nimport 'huge.dart';\n"
+                 "Object build(String? name) {\n  final m = {'name': ?name};\n  return Text('x');\n}\n")
+        self.index()
+        found = {(caller,target,conf) for _,caller,_,target,conf in self.edges()}
+        # one declaration exported by two imports; huge.dart (over 1 MB) is unread, not missing; `?name` is read
+        self.assertIn(('build','Text.Text','high'),found)
+
     def test_dot_shorthands_and_null_aware_elements_are_read(self):
         source=("enum Status { idle, done }\n"
                 "class Repo { void save() {} }\n"
