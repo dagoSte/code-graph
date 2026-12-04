@@ -137,6 +137,12 @@ class JavaScriptImports(TypeScriptBindings):
         self.assertEqual({b for a, b, c in edges if a == 'run' and c == 'high'}, {'Manager.constructor', 'Manager.use'})
         self.assertEqual({b for a, b, c in edges if a == 'check' and c != 'low'}, {'Store.constructor', 'Store.get'})   # FormData is the global
 
+    def test_members_of_a_default_exported_object_are_certain(self):
+        edges = self.index({'lib/utils.js': 'const isPlainObject = (v) => v !== null;\nfunction merge(a, b) { return a }\n'
+                            'export default { isPlainObject, merge };\n',
+                            'lib/use.js': "import utils from './utils.js';\nexport function check(v) { return utils.isPlainObject(v) && utils.merge(v, v) }\n"})
+        self.assertEqual({(b, c) for a, b, c in edges if a == 'check'}, {('isPlainObject', 'high'), ('merge', 'high')})
+
 
 class SchemaBuilders(TypeScriptBindings):
     FILES = {'src/types.ts': 'export class Schema {\n  parse(x: unknown) { return x }\n}\n'

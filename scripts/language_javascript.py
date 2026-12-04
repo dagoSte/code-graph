@@ -1391,6 +1391,11 @@ class JsModules:
             if any(f in self.cjs for f in files):  # module.exports may not run, or is not a function
                 return [], None
             return self.top(files, name, ("function", "class"))[0][:3], "medium"
+        if kind == "default" and len(files) == 1 and files[0] in self.esm:
+            # export default { isPlainObject, merge }: the object names the file's own function
+            listed = self.property_reference(fid, name, rname)
+            if len(listed) == 1 and self.syms[listed[0]][2] == "function":
+                return listed, "high"
         classes = [d for d in self.default_of(files) if self.syms[d][2] in CLASSLIKE] if kind == "default" else []
         found = [m for k in classes[:1] for m in self.find_method(k, name)]
         conf = "high" if len(classes) == 1 else "medium"  # as Class.method(): one class, its same-named methods

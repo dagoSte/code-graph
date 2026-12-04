@@ -455,7 +455,7 @@ sono stati confrontati, chiamata per chiamata e su progetti reali, con ciò che 
 | TypeScript | hono e zod con i test, contro `tsc` | 87,9% / 87,1% | 80,9% / 86,4% | 0 su 10.707 | parametri delle callback tipati per inferenza (`app.get('/', (c) => c.text())`), risultati di funzioni generiche |
 | Python | rich e httpx con i test, contro mypy | 94,6% / 97,3% | 83,3% / 90,5% | 0 su 5.115 | contenitori generici, costanti di modulo, valori senza tipo di ritorno dichiarato |
 | PHP | monolog e Slim con i test, contro PHPStan | 94,4% / 97,5% | 93,3% / 91,7% | 0 su 4.877 | metodi ristretti da `instanceof` a una sotto-interfaccia, valori tipati solo dal PHPDoc |
-| JavaScript | express e axios con i test, contro `tsc --checkJs` | 97,6% / 90,2% | 97,3% / 82,7% | 0 su 4.124 | valori costruiti da factory e callback, oggetti estesi a runtime |
+| JavaScript | express e axios con i test, contro `tsc --checkJs` | 97,6% / 90,2% | 97,3% / 89,2% | 0 su 4.366 | valori costruiti da factory e callback, oggetti estesi a runtime |
 | Dart ↔ Swift/Kotlin/Java | canali di piattaforma Flutter, abbinati per nome del canale e del metodo | ogni `invokeMethod` letterale con un gestore | — (medium) | — | un nome di canale o di metodo costruito a runtime |
 | Navigazione Dart | route con nome di Flutter (`pushNamed`, `routes:`, `GoRoute`) | ogni route letterale o costante con una schermata registrata | — (medium) | — | un nome di route costruito a runtime |
 
